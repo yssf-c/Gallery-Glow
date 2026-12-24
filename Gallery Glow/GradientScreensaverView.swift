@@ -105,6 +105,15 @@ struct GradientScreensaverView: View {
         .onChange(of: scenePhase, initial: true) { _, phase in
             hasRemoteFocus = phase == .active
         }
+        .task(id: scenePhase == .active) {
+            guard scenePhase == .active else { return }
+            // When a link launches the app, the home page can still claim its
+            // own initial focus after this view appears.
+            for _ in 0..<15 {
+                if !hasRemoteFocus { hasRemoteFocus = true }
+                do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
+            }
+        }
         .onPlayPauseCommand {
             guard !reduceMotion else { return }
             // Feedback must update with the command, even while lifecycle

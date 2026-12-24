@@ -200,6 +200,14 @@ struct ScreensaverView: View {
         .onChange(of: imageFailed) { _, failed in
             hasRemoteFocus = scenePhase == .active && !failed
         }
+        .task(id: scenePhase == .active && !imageFailed) {
+            guard scenePhase == .active, !imageFailed else { return }
+            // See GradientScreensaverView. The location alert keeps its focus.
+            for _ in 0..<15 {
+                if !hasRemoteFocus && !askingForLocation { hasRemoteFocus = true }
+                do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
+            }
+        }
         .onMoveCommand(perform: remote)
         .onPlayPauseCommand {
             showInfo.toggle()
