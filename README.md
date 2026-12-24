@@ -34,8 +34,10 @@ and run `python3 Tools/LivingArt/generate.py` with Pillow to regenerate masks.
 
 ## Run and test
 
-Open `Gallery Glow.xcodeproj` in a current Xcode with the tvOS platform installed.
-Select the **Gallery Glow** scheme and an Apple TV simulator or paired Apple TV.
+Open `Gallery Glow.xcodeproj` in a current Xcode with the tvOS platform and
+Metal toolchain (`xcodebuild -downloadComponent MetalToolchain` on Xcode 26+)
+installed. Select the **Gallery Glow** scheme and an Apple TV simulator or
+paired Apple TV.
 
 The Debug scheme uses `Gallery GlowTests/GalleryGlow.storekit` for local purchase
 testing. To test App Store Connect products from Xcode, set **Edit Scheme → Run →

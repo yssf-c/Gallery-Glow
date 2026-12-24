@@ -14,8 +14,9 @@ struct GenerateTopShelfImages {
         }
         let root = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
         let assets = root.appendingPathComponent("Gallery Glow/Assets.xcassets")
+        let artworks = root.appendingPathComponent("Gallery Glow/Artworks")
         let output = root.appendingPathComponent("Gallery Shelf/TopShelfImages")
-        let renderer = try ShelfRenderer(assets: assets)
+        let renderer = try ShelfRenderer(assets: assets, artworks: artworks)
         try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
 
         for painting in PaintingData.shared.allPaintings {
@@ -45,7 +46,7 @@ private enum RenderError: Error {
 }
 
 private struct ShelfRenderer {
-    let assets: URL
+    let artworks: URL
     let mount: NSColor
     let paper: NSColor
     let ink: NSColor
@@ -55,8 +56,8 @@ private struct ShelfRenderer {
     let rim: CGFloat = 6
     let mat: CGFloat = 15
 
-    init(assets: URL) throws {
-        self.assets = assets
+    init(assets: URL, artworks: URL) throws {
+        self.artworks = artworks
         mount = try Self.color("GalleryMount", in: assets)
         paper = try Self.color("GalleryBackground", in: assets)
         ink = try Self.color("GalleryForeground", in: assets)
@@ -79,18 +80,14 @@ private struct ShelfRenderer {
     }
 
     func painting(_ painting: Painting, featured: Bool) throws -> CGImage {
-        let imageset = assets.appendingPathComponent("\(painting.imageName).imageset")
-        let data = try Data(contentsOf: imageset.appendingPathComponent("Contents.json"))
-        guard let json = try JSONSerialization.jsonObject(with: data) as? [String: Any],
-              let images = json["images"] as? [[String: Any]],
-              let filename = images.compactMap({ $0["filename"] as? String }).first,
-              let source = CGImageSourceCreateWithURL(imageset.appendingPathComponent(filename) as CFURL, nil),
+        let filename = painting.imageName.replacingOccurrences(of: "/", with: "_") + ".jpg"
+        guard let source = CGImageSourceCreateWithURL(artworks.appendingPathComponent(filename) as CFURL, nil),
               let image = CGImageSourceCreateThumbnailAtIndex(source, 0, [
                 kCGImageSourceCreateThumbnailFromImageAlways: true,
                 kCGImageSourceCreateThumbnailWithTransform: true,
                 kCGImageSourceThumbnailMaxPixelSize: 2000
               ] as CFDictionary) else {
-            throw RenderError.invalid("Cannot load catalog artwork: \(painting.imageName)")
+            throw RenderError.invalid("Cannot load artwork: \(painting.imageName)")
         }
         return try card(aspectRatio: CGFloat(image.width) / CGFloat(image.height),
                         credit: "\(painting.artistName) · \(painting.year)", featured: featured) { context, rect in

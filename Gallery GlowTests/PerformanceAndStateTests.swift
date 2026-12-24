@@ -1,5 +1,6 @@
 import Testing
 import Foundation
+import ImageIO
 import SwiftUI
 import UIKit
 @testable import Gallery_Glow
@@ -18,6 +19,48 @@ struct PerformanceAndStateTests {
         #expect(one == ImageRequest(imageName: "one", size: CGSize(width: 401, height: 226), contentMode: .fill, scale: 1))
         #expect(ImageRequest(imageName: "one", size: .zero, contentMode: .fill, scale: 1) == nil)
         #expect(ImageRequest(imageName: "one", size: size, contentMode: .fill, scale: .infinity) == nil)
+    }
+
+    @Test("TV sizes are requested exactly, and other sizes share 64-pixel steps")
+    func screenSizesStayExact() throws {
+        let screen = CGSize(width: 1920, height: 1080)
+        let hd = try #require(ImageRequest(imageName: "one", size: screen, contentMode: .fill, scale: 1))
+        let uhd = try #require(ImageRequest(imageName: "one", size: screen, contentMode: .fill, scale: 2))
+        #expect(hd.size == screen)
+        #expect(uhd.size == CGSize(width: 3840, height: 2160))
+        #expect(ImageRequest.heroSize == screen)
+        // Layout arithmetic can miss a whole number by a rounding error.
+        let nearly = CGSize(width: 1920.0000001, height: 1079.9999999)
+        #expect(ImageRequest(imageName: "one", size: nearly, contentMode: .fill, scale: 1) == hd)
+        let other = try #require(ImageRequest(imageName: "one", size: CGSize(width: 1000, height: 1100), contentMode: .fill, scale: 1))
+        #expect(other.pixelWidth == 1024 && other.pixelHeight == 1152)
+    }
+
+    @Test("Focusing a painting prepares the image that opening it asks for")
+    func prefetchMatchesFullScreen() throws {
+        func painting(_ aspectRatio: Double?, forced: Bool = false) -> Painting {
+            Painting(title: "", year: 0, artistName: "", imageName: "Hopper/Nighthawks", description: "",
+                     aspectRatio: aspectRatio, forceFullScreen: forced)
+        }
+        #expect(painting(16.0 / 9.0).shouldFillScreen)
+        #expect(painting(1.6).shouldFillScreen)
+        #expect(!painting(1.5).shouldFillScreen)
+        #expect(!painting(2.2).shouldFillScreen)
+        #expect(painting(2.2, forced: true).shouldFillScreen)
+        let screenRatio: CGFloat = 16.0 / 9.0
+        #expect(painting(2.2, forced: true).resolvedAspectRatio == screenRatio)
+        // Without a catalog value, the ratio comes from the file.
+        #expect(abs(painting(nil).resolvedAspectRatio - 4096.0 / 2235.0) < 0.001)
+
+        for painting in PaintingData.shared.allPaintings + [painting(1.0), painting(1.7)] {
+            let mode: ContentMode = painting.shouldFillScreen ? .fill : .fit
+            let opened = try #require(ImageRequest(imageName: painting.imageName, size: ImageRequest.heroSize,
+                                                   contentMode: mode, scale: 1))
+            let opened4K = try #require(ImageRequest(imageName: painting.imageName, size: ImageRequest.heroSize,
+                                                     contentMode: mode, scale: 2))
+            #expect(FullScreenPrefetch.request(for: painting) == opened)
+            #expect(FullScreenPrefetch.request(for: painting) == opened4K.standIn)
+        }
     }
 
     @Test("Concurrent consumers share a decode and cache warm loads")
@@ -40,7 +83,7 @@ struct PerformanceAndStateTests {
         #expect(cache.preview(for: "same") == nil)
     }
 
-    @Test("Scrolling bursts never run more than two decoders")
+    @Test("Scrolling bursts never run more than four decoders")
     func boundedDecoding() async {
         let probe = DecodeProbe()
         let loader = PaintingImageLoader(cache: ImageCache(), decode: { probe.decode($0) })
@@ -52,7 +95,7 @@ struct PerformanceAndStateTests {
             for await success in group { #expect(success) }
         }
         #expect(probe.count == 12)
-        #expect(probe.maximumConcurrent <= 2)
+        #expect(probe.maximumConcurrent <= 4)
         #expect(probe.mainThreadDecodes == 0)
     }
 
@@ -74,6 +117,43 @@ struct PerformanceAndStateTests {
         #expect(probe.count == 1)
     }
 
+    @Test("Cancelling every caller drops a decode that is still queued")
+    func abandonedWorkIsNeverDecoded() async throws {
+        let gate = DispatchSemaphore(value: 0)
+        let order = DecodeOrder()
+        let probe = DecodeProbe()
+        let loader = PaintingImageLoader(cache: ImageCache(), decode: { request in
+            order.append(request.imageName)
+            if request.imageName.hasPrefix("busy") { _ = gate.wait(timeout: .now() + 10) }
+            return probe.decode(request)
+        })
+        func request(_ name: String) -> ImageRequest {
+            ImageRequest(imageName: name, size: CGSize(width: 400, height: 225), contentMode: .fill, scale: 1)!
+        }
+        // Fill every thumbnail slot, so everything after them has to queue.
+        let busy = (0..<4).map { index in Task { await loader.image(for: request("busy-\(index)")) } }
+        await order.wait(for: 4)
+        let abandoned = (0..<2).map { _ in Task { await loader.image(for: request("abandoned")) } }
+        let leaving = Task { await loader.image(for: request("shared")) }
+        let staying = Task { await loader.image(for: request("shared")) }
+        try await Task.sleep(for: .milliseconds(100))
+        let started = ContinuousClock.now
+        for task in abandoned + [leaving] { task.cancel() }
+        for task in abandoned + [leaving] { #expect(await task.value == nil) }
+        // Callers leave at once, rather than when a slot opens.
+        #expect(ContinuousClock.now - started < .seconds(5))
+        #expect(order.names.count == 4)
+
+        for _ in 0..<4 { gate.signal() }
+        for task in busy { #expect(await task.value != nil) }
+        #expect(await staying.value != nil, "One caller leaving must not cancel the others")
+        #expect(!order.names.contains("abandoned"))
+        // Dropped work can still be asked for again.
+        #expect(await loader.image(for: request("abandoned")) != nil)
+        #expect(order.names.filter { $0 == "abandoned" }.count == 1)
+        #expect(order.names.filter { $0 == "shared" }.count == 1)
+    }
+
     @Test("Selecting a painting that is still queued for prefetch moves it to the front")
     func selectingAPrefetchRaisesItsPriority() async throws {
         let gate = DispatchSemaphore(value: 0)
@@ -84,21 +164,20 @@ struct PerformanceAndStateTests {
             if request.imageName.hasPrefix("busy") { _ = gate.wait(timeout: .now() + 10) }
             return probe.decode(request)
         })
-        func request(_ name: String, width: CGFloat) -> ImageRequest {
-            ImageRequest(imageName: name, size: CGSize(width: width, height: 225), contentMode: .fill, scale: 1)!
-        }
+        func request(_ name: String) -> ImageRequest { ImageRequest.fullHD(for: name)! }
         await withTaskGroup(of: Void.self) { group in
-            // Fill both decoding slots, then queue a prefetch behind thumbnails.
+            // Fill both full-screen slots, then queue prefetches behind them.
             for name in ["busy-1", "busy-2"] {
-                group.addTask { _ = await loader.image(for: request(name, width: 400)) }
+                group.addTask { _ = await loader.image(for: request(name)) }
             }
             await order.wait(for: 2)
-            group.addTask { _ = await loader.image(for: request("selected", width: 1920), isPrefetch: true) }
             for index in 0..<4 {
-                group.addTask { _ = await loader.image(for: request("thumbnail-\(index)", width: 400)) }
+                group.addTask { _ = await loader.image(for: request("focused-\(index)"), isPrefetch: true) }
             }
             try? await Task.sleep(for: .milliseconds(250))
-            group.addTask { _ = await loader.image(for: request("selected", width: 1920)) }
+            group.addTask { _ = await loader.image(for: request("selected"), isPrefetch: true) }
+            try? await Task.sleep(for: .milliseconds(250))
+            group.addTask { _ = await loader.image(for: request("selected")) }
             try? await Task.sleep(for: .milliseconds(250))
             // One slot opens, so the next decode is the highest priority one.
             gate.signal()
@@ -109,6 +188,26 @@ struct PerformanceAndStateTests {
         #expect(order.names.filter { $0 == "selected" }.count == 1)
     }
 
+    @Test("Full-screen paintings do not wait behind a grid of thumbnails")
+    func thumbnailsDoNotBlockFullScreen() async throws {
+        let gate = DispatchSemaphore(value: 0)
+        let order = DecodeOrder()
+        let probe = DecodeProbe()
+        let loader = PaintingImageLoader(cache: ImageCache(), decode: { request in
+            order.append(request.imageName)
+            if request.imageName.hasPrefix("busy") { _ = gate.wait(timeout: .now() + 10) }
+            return probe.decode(request)
+        })
+        let busy = (0..<8).map { index in
+            Task { await loader.image(for: ImageRequest.card(for: "busy-\(index)", scale: 2)!) }
+        }
+        await order.wait(for: 4)
+        let started = ContinuousClock.now
+        #expect(await loader.image(for: ImageRequest.fullHD(for: "selected")!) != nil)
+        #expect(ContinuousClock.now - started < .seconds(5))
+        for _ in 0..<8 { gate.signal() }
+        for task in busy { _ = await task.value }
+    }
     @Test("A finished painting never waits for its own quicker versions")
     func finalImageDoesNotWaitForSmallerOnes() async throws {
         let gate = DispatchSemaphore(value: 0)
@@ -206,19 +305,63 @@ struct PerformanceAndStateTests {
     @Test("Every painting ships variants that keep grids and 1080p screens off the master")
     func shippedVariants() throws {
         for painting in PaintingData.shared.allPaintings {
-            let master = try #require(UIImage(named: painting.imageName))
-            let card = try #require(UIImage(named: painting.imageName + "-card"), "Missing card: \(painting.id)")
-            let hero = try #require(UIImage(named: painting.imageName + "-hero"), "Missing hero: \(painting.id)")
-            #expect(card.size.height >= 576 && card.size.height < master.size.height)
-            #expect(hero.size.width >= 1920 && hero.size.height >= 1088)
+            let master = try shippedSize(of: painting, suffix: "")
+            let card = try shippedSize(of: painting, suffix: "-card")
+            let hero = try shippedSize(of: painting, suffix: "-hero")
+            #expect(card.height >= 576 && card.height < master.height)
+            #expect(hero.width >= 1920 && hero.height >= 1088)
             let ratio = try #require(painting.aspectRatio)
-            #expect(abs(ratio - master.size.width / master.size.height) < 0.001)
+            #expect(abs(ratio - master.width / master.height) < 0.001)
+            #expect(getImageAspectRatio(for: painting.imageName) == master.width / master.height)
 
             let request = try #require(ImageRequest.card(for: painting.imageName, scale: 2))
             let decoded = try #require(downsampleImage(named: painting.imageName, to: request.size,
                                                        contentMode: request.contentMode)?.cgImage)
             #expect(decoded.height >= 520 && decoded.height <= 600)
         }
+    }
+
+    private func shippedSize(of painting: Painting, suffix: String) throws -> CGSize {
+        let url = try #require(artworkFileURL(named: painting.imageName, suffix: suffix),
+                               "Missing artwork: \(painting.id)\(suffix)")
+        let source = try #require(CGImageSourceCreateWithURL(url as CFURL, nil))
+        let properties = try #require(CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any])
+        let width = try #require(properties[kCGImagePropertyPixelWidth] as? NSNumber)
+        let height = try #require(properties[kCGImagePropertyPixelHeight] as? NSNumber)
+        return CGSize(width: width.doubleValue, height: height.doubleValue)
+    }
+
+    @Test("1080p screens decode the hero, and 4K screens the master")
+    func fullScreenSizes() throws {
+        for painting in PaintingData.shared.allPaintings {
+            let master = try shippedSize(of: painting, suffix: "")
+            let hero = try shippedSize(of: painting, suffix: "-hero")
+            let hd = try #require(downsampleImage(named: painting.imageName, to: ImageRequest.heroSize)?.cgImage)
+            #expect(CGSize(width: hd.width, height: hd.height) == hero)
+            let uhd = try #require(downsampleImage(named: painting.imageName, to: ImageRequest.heroSize, scale: 2)?.cgImage)
+            #expect(CGFloat(uhd.width) >= min(3839, master.width) && CGFloat(uhd.height) >= min(2159, master.height))
+        }
+    }
+
+    @Test("1080p versions do not evict the 4K painting on screen")
+    func heroesDoNotEvictFullScreen() throws {
+        let cache = ImageCache()
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        // Four bytes a pixel, like a decoded JPEG, even on a wide-color screen.
+        format.preferredRange = .standard
+        let open = try #require(ImageRequest(imageName: "open", size: ImageRequest.heroSize, contentMode: .fill, scale: 2))
+        cache.insert(UIGraphicsImageRenderer(size: open.size, format: format).image { _ in }, for: open)
+        for index in 0..<6 {
+            let hero = try #require(ImageRequest.fullHD(for: "hero-\(index)"))
+            cache.insert(UIGraphicsImageRenderer(size: hero.size, format: format).image { _ in }, for: hero)
+        }
+        #expect(cache.image(for: open) != nil)
+        let backdrop = UIGraphicsImageRenderer(size: CGSize(width: 480, height: 270), format: format).image { _ in }
+        cache.insertBackdrop(backdrop, for: "open")
+        #expect(cache.backdrop(for: "open") === backdrop)
+        cache.removeAll()
+        #expect(cache.image(for: open) == nil && cache.backdrop(for: "open") == nil)
     }
 
     @Test("Opening 4K paintings leaves gallery thumbnails cached")

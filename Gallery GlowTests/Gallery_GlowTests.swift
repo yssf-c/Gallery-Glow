@@ -7,7 +7,7 @@
 
 import Testing
 import Foundation
-import UIKit
+import ImageIO
 @testable import Gallery_Glow
 
 struct Gallery_GlowTests {
@@ -25,10 +25,15 @@ struct Gallery_GlowTests {
     }
 
     @Test("All painting assets referenced by data exist")
-    @MainActor
-    func allPaintingAssetsExist() {
+    func allPaintingAssetsExist() throws {
         for painting in PaintingData.shared.allPaintings {
-            #expect(UIImage(named: painting.imageName) != nil, "Missing asset: \(painting.imageName)")
+            for suffix in ["", "-card", "-hero"] {
+                let url = try #require(artworkFileURL(named: painting.imageName, suffix: suffix),
+                                       "Missing artwork: \(painting.imageName)\(suffix)")
+                let source = try #require(CGImageSourceCreateWithURL(url as CFURL, nil))
+                #expect(CGImageSourceGetCount(source) == 1, "Unreadable artwork: \(url.lastPathComponent)")
+            }
         }
+        #expect(artworkFileURL(named: "missing-artwork") == nil)
     }
 }

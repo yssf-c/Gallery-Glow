@@ -25,7 +25,7 @@ struct ArtistView: View {
                     .padding(.bottom, 14)
                 }
                 if artist.paintings.count == 1, let painting = artist.paintings.first {
-                    PaintingCard(painting: painting, featured: true) { onSelect(painting) }
+                    PaintingCard(painting: painting, featured: true, takesInitialFocus: true) { onSelect(painting) }
                 } else {
                     LazyVGrid(columns: columns, alignment: .leading, spacing: 48) {
                         ForEach(artist.paintings) { painting in
@@ -58,6 +58,7 @@ struct ArtistView: View {
 struct PaintingCard: View {
     let painting: Painting
     var featured = false
+    /// Constant for each card. Only one card on a page may claim default focus.
     var takesInitialFocus = true
     let onSelect: () -> Void
     @FocusState private var isFocused: Bool

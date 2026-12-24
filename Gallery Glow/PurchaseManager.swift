@@ -66,10 +66,11 @@ final class PurchaseManager {
     deinit { updatesTask?.cancel() }
 
     func prepare() async {
-        // Local entitlement verification must never wait for a network price lookup.
-        async let access: Void = refreshEntitlement()
-        async let price: Void = loadOffer()
-        _ = await (access, price)
+        // Local verification is cheap and catches Apple Account switches on
+        // foregrounding. Owners never need the network price lookup.
+        await refreshEntitlement()
+        guard !isUnlocked else { return }
+        await loadOffer()
     }
 
     func refreshEntitlement() async {
