@@ -146,15 +146,16 @@ struct GalleryButtonStyle: ButtonStyle {
                 .foregroundStyle(prominent ? GalleryTheme.onAccent : GalleryTheme.ink)
                 .padding(.horizontal, card ? 0 : 26)
                 .padding(.vertical, card ? 0 : 19)
-                // Cards already draw their own rounded surface.
-                .background(prominent ? GalleryTheme.accent : (card ? Color.clear : GalleryTheme.surface),
-                            in: RoundedRectangle(cornerRadius: 30, style: .continuous))
+                // The shadow belongs to the opaque surface, so moving focus never
+                // flattens a whole card to find its silhouette.
+                .background((prominent ? GalleryTheme.accent : GalleryTheme.surface)
+                                .shadow(.drop(color: .black.opacity(isFocused ? 0.12 : 0), radius: 18, y: 8)),
+                            in: RoundedRectangle(cornerRadius: card ? 34 : 30, style: .continuous))
                 .overlay {
                     RoundedRectangle(cornerRadius: card ? 40 : 36, style: .continuous)
                         .strokeBorder(isFocused ? GalleryTheme.ink : Color.clear, lineWidth: 3)
                         .padding(-7)
                 }
-                .shadow(color: .black.opacity(isFocused ? 0.12 : 0), radius: 18, y: 8)
                 .scaleEffect(configuration.isPressed ? 0.99 : (isFocused ? 1.018 : 1))
                 .opacity(isEnabled ? 1 : 0.55)
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: isFocused)

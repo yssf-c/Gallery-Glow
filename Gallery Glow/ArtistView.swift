@@ -4,7 +4,7 @@ struct ArtistView: View {
     let artist: Artist
     let onSelect: (Painting) -> Void
     @Environment(\.dismiss) private var dismiss
-    private let columns = [GridItem(.adaptive(minimum: 480, maximum: 760), spacing: 48)]
+    private let columns = [GridItem(.adaptive(minimum: 480, maximum: 760), spacing: 48, alignment: .top)]
 
     var body: some View {
         ScrollView {

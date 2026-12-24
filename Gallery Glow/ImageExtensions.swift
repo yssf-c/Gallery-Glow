@@ -89,9 +89,9 @@ nonisolated private func downsampleFromAssetCatalog(named imageName: String, tar
     )
 
     // At or near the target size: just force-decode off the main thread so
-    // display doesn't hitch on first draw. Resampling by a few percent would
-    // cost a second full-size bitmap for no visible gain.
-    if factor > 0.9 {
+    // display doesn't hitch on first draw. Resampling a slightly larger image
+    // takes longer than decoding it, for no visible gain.
+    if factor > 0.8 {
         return original.preparingForDisplay() ?? original
     }
 
@@ -146,6 +146,15 @@ nonisolated struct ImageRequest: Hashable, Sendable {
         ImageRequest(imageName: imageName, size: cardSize, contentMode: .fill, scale: scale)
     }
 
+    /// Covers a 1080p screen, or stands in for a moment on a 4K one.
+    static func fullHD(for imageName: String, contentMode: ContentMode = .fill) -> ImageRequest? {
+        ImageRequest(imageName: imageName, size: CGSize(width: 1920, height: 1080), contentMode: contentMode, scale: 1)
+    }
+    /// The quicker version to show while a 4K one decodes.
+    var standIn: ImageRequest? {
+        pixelWidth > 1920 ? Self.fullHD(for: imageName, contentMode: contentMode) : nil
+    }
+
     var cacheKey: String { "\(imageName)_\(pixelWidth)x\(pixelHeight)_\(fillsFrame)" }
 }
 
@@ -154,16 +163,17 @@ nonisolated struct ImageRequest: Hashable, Sendable {
 nonisolated final class ImageCache: @unchecked Sendable {
     static let shared = ImageCache()
     private let images = NSCache<NSString, UIImage>()
-    /// A 4K bitmap is about 35 MB. Sharing a budget with thumbnails would evict
-    /// the whole gallery each time a painting opens.
+    /// A 4K bitmap is 32 to 42 MB. Sharing a budget with thumbnails would evict
+    /// the whole gallery each time a painting opens. This has room for one of
+    /// them, its 1080p version, and the 1080p version of a focused painting.
     private let fullScreen = NSCache<NSString, UIImage>()
     private let previews = NSCache<NSString, UIImage>()
 
     init() {
         images.totalCostLimit = 64 * 1024 * 1024
         images.countLimit = 80
-        fullScreen.totalCostLimit = 96 * 1024 * 1024
-        fullScreen.countLimit = 2
+        fullScreen.totalCostLimit = 60 * 1024 * 1024
+        fullScreen.countLimit = 3
         // Card-sized previews are the same objects held by `images`.
         previews.totalCostLimit = 48 * 1024 * 1024
         previews.countLimit = 40
@@ -208,22 +218,21 @@ nonisolated final class ImageCache: @unchecked Sendable {
 /// independently of how many lazy-grid cells SwiftUI creates. Completed work is
 /// cached even if a view leaves, but cancelled consumers never update their UI.
 actor PaintingImageLoader {
-    static let shared = PaintingImageLoader(showsCardFirst: true)
-    /// A cold full-screen open (a Top Shelf link) shows the card within
-    /// milliseconds while the 4K master decodes.
-    nonisolated let showsCardFirst: Bool
+    static let shared = PaintingImageLoader(showsSmallerFirst: true)
+    /// A 4K screen shows the card, then the 1080p version, while the master decodes.
+    nonisolated let showsSmallerFirst: Bool
     nonisolated let cache: ImageCache
     private let queue: OperationQueue
     private let decode: @Sendable (ImageRequest) -> UIImage?
-    private var inFlight: [ImageRequest: (id: UUID, task: Task<UIImage?, Never>)] = [:]
+    private var inFlight: [ImageRequest: (id: UUID, task: Task<UIImage?, Never>, operation: BlockOperation)] = [:]
 
-    init(cache: ImageCache = .shared, showsCardFirst: Bool = false,
+    init(cache: ImageCache = .shared, showsSmallerFirst: Bool = false,
          decode: @escaping @Sendable (ImageRequest) -> UIImage? = { request in
              downsampleImage(named: request.imageName, to: request.size,
                              contentMode: request.contentMode)
          }) {
         self.cache = cache
-        self.showsCardFirst = showsCardFirst
+        self.showsSmallerFirst = showsSmallerFirst
         self.decode = decode
         queue = OperationQueue()
         queue.name = "com.galleryglow.image-decoding"
@@ -234,12 +243,23 @@ actor PaintingImageLoader {
     func image(for request: ImageRequest, isPrefetch: Bool = false) async -> UIImage? {
         guard !Task.isCancelled else { return nil }
         if let image = cache.image(for: request) { return image }
-        if let work = inFlight[request] { return await work.task.value }
+        // A selected full-screen painting should not sit behind a queue of
+        // offscreen thumbnail work from rapid scrolling. Speculative work waits
+        // for everything on screen.
+        let priority: Operation.QueuePriority = isPrefetch ? .low
+            : (request.pixelWidth >= 1280 ? .veryHigh : .normal)
+        if let work = inFlight[request] {
+            // Selecting a painting that is still waiting to be prefetched.
+            if priority.rawValue > work.operation.queuePriority.rawValue { work.operation.queuePriority = priority }
+            return await work.task.value
+        }
 
         let id = UUID()
+        let operation = BlockOperation()
+        operation.queuePriority = priority
         let task = Task { [queue, decode, cache] in
             let image: UIImage? = await withCheckedContinuation { continuation in
-                let operation = BlockOperation {
+                operation.addExecutionBlock {
                     let image = autoreleasepool {
                         let image = decode(request)
                         if let image { cache.insert(image, for: request) }
@@ -247,16 +267,11 @@ actor PaintingImageLoader {
                     }
                     continuation.resume(returning: image)
                 }
-                // A selected full-screen painting should not sit behind a queue
-                // of offscreen thumbnail work from rapid scrolling.
-                // Speculative work waits for everything on screen.
-                operation.queuePriority = isPrefetch ? .low
-                    : (request.pixelWidth >= 1280 ? .veryHigh : .normal)
                 queue.addOperation(operation)
             }
             return image
         }
-        inFlight[request] = (id, task)
+        inFlight[request] = (id, task, operation)
         let image = await task.value
         if inFlight[request]?.id == id { inFlight[request] = nil }
         return image
@@ -309,6 +324,7 @@ struct PaintingImage: View {
                                        contentMode: decodeMode, scale: displayScale)
             let image = request.flatMap { loader.cache.image(for: $0) }
                 ?? (loadedName == imageName ? loadedImage : nil)
+                ?? request.flatMap { $0.standIn }.flatMap { loader.cache.image(for: $0) }
                 ?? loader.cache.preview(for: imageName)
             let failed = request != nil && failedRequest == request
             let loading = request != nil && completedRequest != request && !failed
@@ -348,13 +364,18 @@ struct PaintingImage: View {
             .task(id: loadID) {
                 guard let request else { return }
                 failedRequest = nil
-                if loader.showsCardFirst, loader.cache.preview(for: imageName) == nil,
-                   let card = ImageRequest.card(for: imageName, scale: displayScale), card != request,
-                   let preview = await loader.image(for: card), !Task.isCancelled {
-                    loadedImage = preview
-                    loadedName = imageName
+                async let decoded = loader.image(for: request)
+                if loader.showsSmallerFirst {
+                    // Skip the card when something is already on screen.
+                    let card = image == nil ? ImageRequest.card(for: imageName, scale: displayScale) : nil
+                    for smaller in [card, request.standIn].compactMap({ $0 })
+                    where smaller != request && loader.cache.image(for: request) == nil {
+                        guard let image = await loader.image(for: smaller), !Task.isCancelled else { continue }
+                        loadedImage = image
+                        loadedName = imageName
+                    }
                 }
-                let image = await loader.image(for: request)
+                let image = await decoded
                 guard !Task.isCancelled else { return }
                 if let image {
                     withAnimation(reduceMotion ? nil : .easeIn(duration: 0.15)) {
@@ -394,13 +415,13 @@ extension EnvironmentValues {
     }
 }
 
-/// Place behind a focusable painting. Resting on it decodes the full-screen
-/// image, so opening it needs no decode at all.
+/// Place behind a focusable painting. Resting on it decodes the 1080p version, so
+/// opening it is sharp from the first frame. A 4K screen then swaps in the master.
+/// Preparing masters instead would hold 35 MB or more for every painting focused.
 struct FullScreenPrefetch: View {
     let painting: Painting
     @Environment(\.isFocused) private var isFocused
     @Environment(\.prefetchesArtwork) private var isEnabled
-    @Environment(\.displayScale) private var displayScale
 
     var body: some View {
         Color.clear
@@ -409,9 +430,7 @@ struct FullScreenPrefetch: View {
                 guard isFocused, isEnabled else { return }
                 // Ignore works the viewer is only scrolling past.
                 do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
-                guard let request = ImageRequest(imageName: painting.imageName,
-                                                 size: CGSize(width: 1920, height: 1080),
-                                                 contentMode: .fill, scale: displayScale) else { return }
+                guard let request = ImageRequest.fullHD(for: painting.imageName) else { return }
                 _ = await PaintingImageLoader.shared.image(for: request, isPrefetch: true)
             }
     }

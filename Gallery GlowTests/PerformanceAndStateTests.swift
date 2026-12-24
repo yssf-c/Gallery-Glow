@@ -74,6 +74,54 @@ struct PerformanceAndStateTests {
         #expect(probe.count == 1)
     }
 
+    @Test("Selecting a painting that is still queued for prefetch moves it to the front")
+    func selectingAPrefetchRaisesItsPriority() async throws {
+        let gate = DispatchSemaphore(value: 0)
+        let order = DecodeOrder()
+        let probe = DecodeProbe()
+        let loader = PaintingImageLoader(cache: ImageCache(), decode: { request in
+            order.append(request.imageName)
+            if request.imageName.hasPrefix("busy") { gate.wait() }
+            return probe.decode(request)
+        })
+        func request(_ name: String, width: CGFloat) -> ImageRequest {
+            ImageRequest(imageName: name, size: CGSize(width: width, height: 225), contentMode: .fill, scale: 1)!
+        }
+        await withTaskGroup(of: Void.self) { group in
+            // Fill both decoding slots, then queue a prefetch behind thumbnails.
+            for name in ["busy-1", "busy-2"] {
+                group.addTask { _ = await loader.image(for: request(name, width: 400)) }
+            }
+            while order.names.count < 2 { try? await Task.sleep(for: .milliseconds(1)) }
+            group.addTask { _ = await loader.image(for: request("selected", width: 1920), isPrefetch: true) }
+            for index in 0..<4 {
+                group.addTask { _ = await loader.image(for: request("thumbnail-\(index)", width: 400)) }
+            }
+            try? await Task.sleep(for: .milliseconds(100))
+            group.addTask { _ = await loader.image(for: request("selected", width: 1920)) }
+            try? await Task.sleep(for: .milliseconds(100))
+            // One slot opens, so the next decode is the highest priority one.
+            gate.signal()
+            while order.names.count < 3 { try? await Task.sleep(for: .milliseconds(1)) }
+            gate.signal()
+        }
+        #expect(order.names.dropFirst(2).first == "selected")
+        #expect(order.names.filter { $0 == "selected" }.count == 1)
+    }
+
+    @Test("A 4K painting shows its prepared 1080p version while it decodes")
+    func standInForLargeRequests() throws {
+        let screen = CGSize(width: 1920, height: 1080)
+        let uhd = try #require(ImageRequest(imageName: "a", size: screen, contentMode: .fill, scale: 2))
+        let hd = try #require(ImageRequest(imageName: "a", size: screen, contentMode: .fill, scale: 1))
+        let card = try #require(ImageRequest.card(for: "a", scale: 2))
+        // Focus prepares exactly the image that opening looks for.
+        #expect(ImageRequest.fullHD(for: "a") == hd)
+        #expect(uhd.standIn == hd)
+        #expect(hd.standIn == nil)
+        #expect(card.standIn == nil)
+    }
+
     @Test("Large decoded images retain only a small optimistic preview")
     func boundedPreviewSize() async throws {
         let cache = ImageCache()
@@ -250,4 +298,11 @@ private final class DecodeProbe: @unchecked Sendable {
             context.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
         }
     }
+}
+
+nonisolated private final class DecodeOrder: @unchecked Sendable {
+    private let lock = NSLock()
+    private var recorded: [String] = []
+    var names: [String] { lock.withLock { recorded } }
+    func append(_ name: String) { lock.withLock { recorded.append(name) } }
 }

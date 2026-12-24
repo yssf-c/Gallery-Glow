@@ -14,7 +14,7 @@ once cropped, and public domain worldwide or CC0 from the museum that holds it.
 | Among the Sierra Nevada, California | Albert Bierstadt | [Smithsonian American Art Museum, 1977.107.1](https://americanart.si.edu/artwork/among-sierra-nevada-california-2059) | Public domain | Cropped to 16:9 |
 | The Harbor at Lorient | Berthe Morisot | [National Gallery of Art, Washington, 1970.17.48](https://www.nga.gov/artworks/52192) | CC0 |  |
 | Eight Views of Kanazawa at Night | Utagawa Hiroshige | [Cleveland Museum of Art, 1924.967](https://clevelandart.org/art/1924.967) | CC0 | Cropped to 16:9 from the right. The joins between the three sheets are original |
-| Breezing Up (A Fair Wind) | Winslow Homer | [National Gallery of Art, Washington, 1943.13.1](https://www.nga.gov/artworks/30228) | CC0 | 1873-1876. Cropped to 16:9 |
+| Breezing Up (A Fair Wind) | Winslow Homer | [National Gallery of Art, Washington, 1943.13.1](https://www.nga.gov/artworks/30228) | CC0 | Full title: Breezing Up (A Fair Wind). 1873-1876. Cropped to 16:9 |
 | Wivenhoe Park, Essex | John Constable | [National Gallery of Art, Washington, 1942.9.10](https://www.nga.gov/artworks/1147) | CC0 |  |
 | Autumn – On the Hudson River | Jasper Francis Cropsey | [National Gallery of Art, Washington, 1963.9.1](https://www.nga.gov/artworks/46474) | CC0 |  |
 | The Beach at Villerville | Eugène Boudin | [National Gallery of Art, Washington, 1963.10.4](https://www.nga.gov/artworks/46479) | CC0 |  |

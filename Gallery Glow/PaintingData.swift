@@ -88,7 +88,7 @@ nonisolated final class PaintingData: Sendable {
 
         // Winslow Homer
         let homerPaintings = [
-            Painting(title: "Breezing Up (A Fair Wind)", year: 1876, artistName: "Winslow Homer", imageName: "Homer/Breezing_Up", description: "A man and three boys lean into a fresh breeze as their catboat heels off Gloucester, Massachusetts.", aspectRatio: 3840.0 / 2160.0, forceFullScreen: true)
+            Painting(title: "Breezing Up", year: 1876, artistName: "Winslow Homer", imageName: "Homer/Breezing_Up", description: "A man and three boys lean into a fresh breeze as their catboat heels off Gloucester, Massachusetts.", aspectRatio: 3840.0 / 2160.0, forceFullScreen: true)
         ]
 
         // John Constable

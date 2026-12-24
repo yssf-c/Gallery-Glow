@@ -6,7 +6,7 @@ Classic art and ambient scenes for Apple TV. A space for art. A moment for you.
 
 ![Gallery Glow: great art, right at home](docs/assets/gallery-glow-social.jpg)
 
-Browse twenty artists, enjoy a different daily painting in full screen for free,
+Browse great artists, enjoy a different daily painting in full screen for free,
 and make the whole collection yours with Gallery Glow Lifetime. One purchase
 unlocks every artwork, five animated ambient scenes, and future gallery additions.
 No subscription, ads, analytics, or app account.

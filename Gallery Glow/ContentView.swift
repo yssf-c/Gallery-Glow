@@ -302,7 +302,6 @@ struct DirectorsCutCard: View {
         .padding(.bottom, 5)
         .foregroundStyle(GalleryTheme.ink)
         .background { FullScreenPrefetch(painting: painting) }
-        .background(GalleryTheme.surface, in: RoundedRectangle(cornerRadius: 34, style: .continuous))
     }
 }
 
@@ -347,7 +346,6 @@ struct ArtistCard: View {
         }
         .padding(17).padding(.bottom, 7)
         .foregroundStyle(GalleryTheme.ink)
-        .background(GalleryTheme.surface, in: RoundedRectangle(cornerRadius: 34, style: .continuous))
     }
 }
 
@@ -412,7 +410,6 @@ struct GradientCard: View {
         }
         .padding(17).padding(.bottom, 7)
         .foregroundStyle(GalleryTheme.ink)
-        .background(GalleryTheme.surface, in: RoundedRectangle(cornerRadius: 34, style: .continuous))
     }
 }
 
