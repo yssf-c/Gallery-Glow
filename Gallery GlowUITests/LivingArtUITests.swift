@@ -44,15 +44,15 @@ final class LivingArtUITests: XCTestCase {
         attach(app, "live-clear")
         for _ in 0..<3 { remote.press(.down) }
 
-        let clear = app.alerts.buttons["Use Clear Skies"]
-        XCTAssertTrue(clear.waitForExistence(timeout: 5))
+        let alert = app.alerts["Use local weather?"]
+        XCTAssertTrue(alert.waitForExistence(timeout: 5))
         attach(app, "location-alert")
-        for direction in [XCUIRemote.Button.down, .right, .down] where !clear.hasFocus {
-            remote.press(direction)
-        }
-        XCTAssertTrue(clear.hasFocus, "The remote should reach Use Clear Skies")
+        remote.press(.down)
+        // tvOS exposes each alert button twice, one inside the other.
+        let clear = alert.buttons.matching(NSPredicate(format: "label == 'Use Clear Skies' AND hasFocus == true"))
+        XCTAssertTrue(clear.firstMatch.waitForExistence(timeout: 5), "The remote should reach Use Clear Skies")
         remote.press(.select)
-        XCTAssertTrue(clear.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(alert.waitForNonExistence(timeout: 5))
         let cleared = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS 'Clear'"), object: weather)
         XCTAssertEqual(XCTWaiter.wait(for: [cleared], timeout: 5), .completed)
 
