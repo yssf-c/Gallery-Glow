@@ -95,8 +95,9 @@ art,paintings,monet,hopper,museum,ambient,screensaver,frame tv,relax,classic,gra
 
 ## What's new
 
-Twelve new works join the collection, including Hokusai's Red Fuji, Bierstadt's
-Among the Sierra Nevada, Morisot's The Harbor at Lorient, and a second Monet.
+Twelve new works join the collection, including Hokusai's Fine Wind, Clear Weather
+("Red Fuji"), Bierstadt's Among the Sierra Nevada, Morisot's The Harbor at
+Lorient, and a second Monet.
 Lifetime owners get them all at no extra cost.
 
 Paintings load faster, and opening artwork from the Top Shelf is smoother for

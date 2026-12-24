@@ -150,9 +150,12 @@ nonisolated struct ImageRequest: Hashable, Sendable {
     static func fullHD(for imageName: String, contentMode: ContentMode = .fill) -> ImageRequest? {
         ImageRequest(imageName: imageName, size: CGSize(width: 1920, height: 1080), contentMode: contentMode, scale: 1)
     }
+    /// Whether this covers a whole screen. A wide framed work can be as broad as a
+    /// 1080p screen without being as tall.
+    var isFullScreen: Bool { pixelWidth >= 1920 && pixelHeight >= 1080 }
     /// The quicker version to show while a 4K one decodes.
     var standIn: ImageRequest? {
-        pixelWidth > 1920 ? Self.fullHD(for: imageName, contentMode: contentMode) : nil
+        isFullScreen && pixelWidth > 1920 ? Self.fullHD(for: imageName, contentMode: contentMode) : nil
     }
 
     var cacheKey: String { "\(imageName)_\(pixelWidth)x\(pixelHeight)_\(fillsFrame)" }
@@ -180,7 +183,7 @@ nonisolated final class ImageCache: @unchecked Sendable {
     }
 
     private func store(for request: ImageRequest) -> NSCache<NSString, UIImage> {
-        request.pixelWidth >= 1920 ? fullScreen : images
+        request.isFullScreen ? fullScreen : images
     }
 
     func image(for request: ImageRequest) -> UIImage? {
@@ -441,7 +444,8 @@ struct FullScreenPrefetch: View {
     var body: some View {
         Color.clear
             .accessibilityHidden(true)
-            .task(id: isFocused && isEnabled) {
+            // The featured painting can change at midnight while it has focus.
+            .task(id: isFocused && isEnabled ? painting.imageName : nil) {
                 guard isFocused, isEnabled else { return }
                 // Ignore works the viewer is only scrolling past.
                 do { try await Task.sleep(for: .milliseconds(300)) } catch { return }

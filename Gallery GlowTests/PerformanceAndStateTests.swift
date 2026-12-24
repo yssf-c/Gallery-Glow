@@ -158,6 +158,11 @@ struct PerformanceAndStateTests {
         #expect(uhd.standIn == hd)
         #expect(hd.standIn == nil)
         #expect(card.standIn == nil)
+        // A wide work framed on the home screen is broad enough, but not tall enough.
+        let framed = try #require(ImageRequest(imageName: "a", size: CGSize(width: 1009, height: 458), contentMode: .fit, scale: 2))
+        #expect(framed.pixelWidth > 1920)
+        #expect(!framed.isFullScreen && framed.standIn == nil)
+        #expect(hd.isFullScreen && uhd.isFullScreen)
     }
 
     @Test("Large decoded images retain only a small optimistic preview")

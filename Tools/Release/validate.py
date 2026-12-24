@@ -93,6 +93,8 @@ project = (ROOT / 'Gallery Glow.xcodeproj/project.pbxproj').read_text()
 versions = set(re.findall(r'CURRENT_PROJECT_VERSION = (\d+);', project))
 if len(versions) != 1:
     errors.append('App, extension and test build numbers must match')
+if len(set(re.findall(r'MARKETING_VERSION = ([\d.]+);', project))) != 1:
+    errors.append('App, extension and test versions must match')
 manager = (ROOT / 'Gallery Glow/PurchaseManager.swift').read_text()
 product_id = re.search(r'lifetimeProductID = "([^"]+)"', manager).group(1)
 storekit = json.loads((ROOT / 'Gallery GlowTests/GalleryGlow.storekit').read_text())
