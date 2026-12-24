@@ -15,6 +15,23 @@ SwiftUI · tvOS 18+ · Light and dark appearance · Apple TV Top Shelf · StoreK
 
 ![The current Apple TV app](docs/assets/gallery-home.jpg)
 
+## Viewing a painting
+
+Press Right for Live or Left for Original. The viewer remembers the mode.
+Down cycles Clear, Overcast and Rain in Live and then offers optional local
+weather. Winter scenes use snow. Up shows the controls again. Play/Pause
+toggles information and Back returns to the gallery. Reduce Motion keeps the
+original still image. Both modes use the same full-screen artwork request.
+
+The manual modes follow the Apple TV clock with sunrise at 06:00 and sunset
+at 18:00. Local uses approximate seasonal daylight and transforms hourly
+[MET Norway forecasts](https://api.met.no/weatherapi/locationforecast/2.0/)
+into visual effects under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
+See the [privacy policy](docs/privacy.html) for data sharing.
+
+Edit [profiles.json](Tools/LivingArt/profiles.json) in full-image coordinates
+and run `python3 Tools/LivingArt/generate.py` with Pillow to regenerate masks.
+
 ## Run and test
 
 Open `Gallery Glow.xcodeproj` in a current Xcode with the tvOS platform installed.

@@ -89,6 +89,20 @@ for name, width, height in paintings:
         if not (ROOT / 'Gallery Shelf/TopShelfImages' / f'{prefix}{name.replace("/", "_")}.jpg').exists():
             errors.append(f'{name}: missing {prefix or "standard "}Top Shelf card')
 
+# Profiles for forthcoming artwork may be present before the catalog changes.
+profiles = json.loads((ROOT / 'Tools/LivingArt/profiles.json').read_text())
+recipes = json.loads((ROOT / 'Gallery Glow/LivingArt.json').read_text())
+if recipes != {name: {k: profile[k] for k in ('id', 'horizon', 'center', 'travel')}
+               for name, profile in profiles.items()}:
+    errors.append('Regenerate LivingArt.json with Tools/LivingArt/generate.py')
+for name in re.findall(r'imageName: "([^"]+)"', catalog):
+    if name not in recipes:
+        errors.append(f'Missing Live profile for {name}')
+for recipe in recipes.values():
+    mask = ROOT / 'Gallery Glow' / f"Flow{recipe['id']}.png"
+    if not mask.exists() or mask.read_bytes()[16:24] != struct.pack('>II', 1800, 1020):
+        errors.append(f'Missing or incorrectly sized motion mask: {mask.name}')
+
 project = (ROOT / 'Gallery Glow.xcodeproj/project.pbxproj').read_text()
 versions = set(re.findall(r'CURRENT_PROJECT_VERSION = (\d+);', project))
 if len(versions) != 1:

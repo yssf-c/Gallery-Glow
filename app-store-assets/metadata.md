@@ -49,7 +49,7 @@ Use the native `08-lifetime-pass.png` capture as the IAP review screenshot.
 - Subtitle: **Classic art on your TV**
 - Primary category: **Entertainment**; secondary: **Lifestyle**
 - App price: **Free**, with an optional non-consumable purchase
-- App privacy: **Data Not Collected**
+- Before releasing Live paintings, update App Store Connect privacy for optional coarse location (app functionality). Review MET Norway’s IP and coordinate logging against the current disclosure questions.
 - Copyright: **2026 Youssef Chouay**
 - Platform: **Apple TV, tvOS 18 or later**
 
@@ -100,6 +100,9 @@ Twelve new works join the collection, including Hokusai's Fine Wind, Clear Weath
 Lorient, and a second Monet.
 Lifetime owners get them all at no extra cost.
 
+Press Right on the remote while viewing a painting to bring it gently to life, and
+Down to change its weather. Press Left for the original.
+
 Paintings load faster, and opening artwork from the Top Shelf is smoother for
 lifetime owners.
 
@@ -136,7 +139,11 @@ beside **Keep browsing**. If the paywall was opened for an artwork, a successful
 purchase or restore continues to that artwork. Back/Menu returns to browsing.
 Owners see **Your lifetime pass** on the home screen.
 
-This update adds artwork and faster loading. The purchase, its price, and its entry
+While viewing a painting, press Right for the optional Live version and Left for the
+original. In Live, Down changes the weather. Location is optional and requested only
+after the viewer selects **Use Local Weather**; everything else works without it.
+
+This update adds artwork, Live paintings, and faster loading. The purchase, its price, and its entry
 points are the same as in version 1.0.
 
 ## Before App Review submission
