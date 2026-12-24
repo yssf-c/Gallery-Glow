@@ -28,4 +28,49 @@ final class LivingArtUITests: XCTestCase {
         remote.press(.menu)
         XCTAssertTrue(app.buttons["painting-of-the-day"].waitForExistence(timeout: 10))
     }
+    @MainActor
+    func testLocationAlertReturnsTheRemoteToThePainting() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchEnvironment["GALLERY_GLOW_STORE_FIXTURE"] = "owned"
+        app.launch()
+        XCTAssertTrue(app.buttons["painting-of-the-day"].waitForExistence(timeout: 15))
+        app.open(URL(string: "galleryglow://painting/Church%2FHeart_of_the_Andes")!)
+        let remote = XCUIRemote.shared
+        XCTAssertTrue(app.staticTexts["Play/Pause for artwork info · Back to gallery"].waitForExistence(timeout: 10))
+        remote.press(.right)
+        let weather = app.staticTexts["painting-weather"]
+        XCTAssertTrue(weather.waitForExistence(timeout: 10))
+        attach(app, "live-clear")
+        for _ in 0..<3 { remote.press(.down) }
+
+        let clear = app.alerts.buttons["Use Clear Skies"]
+        XCTAssertTrue(clear.waitForExistence(timeout: 5))
+        attach(app, "location-alert")
+        for direction in [XCUIRemote.Button.down, .right, .down] where !clear.hasFocus {
+            remote.press(direction)
+        }
+        XCTAssertTrue(clear.hasFocus, "The remote should reach Use Clear Skies")
+        remote.press(.select)
+        XCTAssertTrue(clear.waitForNonExistence(timeout: 5))
+        let cleared = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label CONTAINS 'Clear'"), object: weather)
+        XCTAssertEqual(XCTWaiter.wait(for: [cleared], timeout: 5), .completed)
+
+        remote.press(.playPause)
+        XCTAssertTrue(app.staticTexts["painting-info-title"].waitForExistence(timeout: 5))
+        remote.press(.playPause)
+        remote.press(.left)
+        XCTAssertTrue(weather.waitForNonExistence(timeout: 5))
+        attach(app, "original")
+        remote.press(.menu)
+        XCTAssertTrue(app.buttons["painting-of-the-day"].waitForExistence(timeout: 10))
+    }
+
+    @MainActor
+    private func attach(_ app: XCUIApplication, _ name: String) {
+        let capture = XCTAttachment(screenshot: app.screenshot())
+        capture.name = name
+        capture.lifetime = .keepAlways
+        add(capture)
+    }
 }
