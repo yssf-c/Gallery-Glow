@@ -41,6 +41,9 @@ struct ArtistView: View {
                         .font(.system(size: 21, weight: .medium))
                 }
                 .buttonStyle(GalleryButtonStyle())
+                // As wide as the grid, so Down reaches it from any column.
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .focusSection()
             }
             .padding(.horizontal, 64)
             .padding(.vertical, 35)
@@ -90,7 +93,7 @@ struct PaintingCard: View {
         .buttonStyle(GalleryArtworkButtonStyle())
         .focused($isFocused)
         .accessibilityIdentifier("artist-painting-\(painting.imageName)")
-        .accessibilityLabel("\(painting.title), \(painting.year)")
+        .accessibilityLabel("\(painting.title), \(String(painting.year))")
         .accessibilityHint("Open painting full screen")
     }
 

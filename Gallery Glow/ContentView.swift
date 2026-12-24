@@ -214,7 +214,7 @@ struct PaintingOfTheDaySection: View {
         .defaultFocus($isFocused, true)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: isFocused)
         .accessibilityIdentifier("painting-of-the-day")
-        .accessibilityLabel("\(painting.title), \(painting.artistName), \(painting.year), Painting of the Day")
+        .accessibilityLabel("\(painting.title), \(painting.artistName), \(String(painting.year)), Painting of the Day")
         .accessibilityValue("Free today")
         .accessibilityHint("Open today's artwork full screen for free")
         .padding(.horizontal, 64)
@@ -271,7 +271,7 @@ struct DirectorsCutSection: View {
                     Button { onSelect(painting) } label: { DirectorsCutCard(painting: painting) }
                         .buttonStyle(GalleryButtonStyle(card: true))
                         .accessibilityIdentifier("directors-cut-\(painting.id)")
-                        .accessibilityLabel("\(painting.title), \(painting.artistName), \(painting.year)")
+                        .accessibilityLabel("\(painting.title), \(painting.artistName), \(String(painting.year))")
                 }
             }
             .padding(.horizontal, 64)
