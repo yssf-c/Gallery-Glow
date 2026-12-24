@@ -30,6 +30,10 @@ final class GallerySession {
         self.now = now
     }
 
+    // A main-actor deinit is the default, and nested ones can crash on some
+    // systems ("pointer being freed was not allocated"). This needs no actor.
+    nonisolated deinit {}
+
     var isPresenting: Bool { selection != nil || isStorePresented }
     var freePainting: Painting { PaintingData.shared.paintingOfTheDay(on: now()) }
 

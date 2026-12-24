@@ -81,7 +81,7 @@ struct PerformanceAndStateTests {
         let probe = DecodeProbe()
         let loader = PaintingImageLoader(cache: ImageCache(), decode: { request in
             order.append(request.imageName)
-            if request.imageName.hasPrefix("busy") { gate.wait() }
+            if request.imageName.hasPrefix("busy") { _ = gate.wait(timeout: .now() + 10) }
             return probe.decode(request)
         })
         func request(_ name: String, width: CGFloat) -> ImageRequest {
@@ -92,21 +92,59 @@ struct PerformanceAndStateTests {
             for name in ["busy-1", "busy-2"] {
                 group.addTask { _ = await loader.image(for: request(name, width: 400)) }
             }
-            while order.names.count < 2 { try? await Task.sleep(for: .milliseconds(1)) }
+            await order.wait(for: 2)
             group.addTask { _ = await loader.image(for: request("selected", width: 1920), isPrefetch: true) }
             for index in 0..<4 {
                 group.addTask { _ = await loader.image(for: request("thumbnail-\(index)", width: 400)) }
             }
-            try? await Task.sleep(for: .milliseconds(100))
+            try? await Task.sleep(for: .milliseconds(250))
             group.addTask { _ = await loader.image(for: request("selected", width: 1920)) }
-            try? await Task.sleep(for: .milliseconds(100))
+            try? await Task.sleep(for: .milliseconds(250))
             // One slot opens, so the next decode is the highest priority one.
             gate.signal()
-            while order.names.count < 3 { try? await Task.sleep(for: .milliseconds(1)) }
+            await order.wait(for: 3)
             gate.signal()
         }
         #expect(order.names.dropFirst(2).first == "selected")
         #expect(order.names.filter { $0 == "selected" }.count == 1)
+    }
+
+    @Test("A finished painting never waits for its own quicker versions")
+    func finalImageDoesNotWaitForSmallerOnes() async throws {
+        let gate = DispatchSemaphore(value: 0)
+        let probe = DecodeProbe()
+        let master = try #require(ImageRequest(imageName: "a", size: CGSize(width: 1920, height: 1080), contentMode: .fill, scale: 2))
+        let card = try #require(ImageRequest.card(for: "a", scale: 2))
+        let loader = PaintingImageLoader(cache: ImageCache(), showsSmallerFirst: true, decode: { request in
+            // Released after the test, or after a limit if the master does wait.
+            if request == card { _ = gate.wait(timeout: .now() + 5) }
+            return probe.decode(request)
+        })
+        var shown = 0
+        let started = ContinuousClock.now
+        #expect(await loader.image(for: master, startingWith: card) { _ in shown += 1 } != nil)
+        #expect(ContinuousClock.now - started < .seconds(4))
+        gate.signal()
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(shown == 0, "A smaller version must not replace the finished painting")
+    }
+
+    @Test("Quicker versions appear in order while a 4K painting decodes")
+    func smallerImagesAppearFirst() async throws {
+        let gate = DispatchSemaphore(value: 0)
+        let probe = DecodeProbe()
+        let master = try #require(ImageRequest(imageName: "a", size: CGSize(width: 1920, height: 1080), contentMode: .fill, scale: 2))
+        let loader = PaintingImageLoader(cache: ImageCache(), showsSmallerFirst: true, decode: { request in
+            if request == master { _ = gate.wait(timeout: .now() + 5) }
+            return probe.decode(request)
+        })
+        var shown = 0
+        let image = await loader.image(for: master, startingWith: .card(for: "a", scale: 2)) { _ in
+            shown += 1
+            if shown == 2 { gate.signal() }
+        }
+        #expect(image != nil)
+        #expect(shown == 2)
     }
 
     @Test("A 4K painting shows its prepared 1080p version while it decodes")
@@ -305,4 +343,8 @@ nonisolated private final class DecodeOrder: @unchecked Sendable {
     private var recorded: [String] = []
     var names: [String] { lock.withLock { recorded } }
     func append(_ name: String) { lock.withLock { recorded.append(name) } }
+    /// Gives up after five seconds, so a regression fails instead of hanging.
+    func wait(for count: Int) async {
+        for _ in 0..<5000 where names.count < count { try? await Task.sleep(for: .milliseconds(1)) }
+    }
 }

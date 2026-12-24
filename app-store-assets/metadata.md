@@ -99,8 +99,8 @@ Twelve new works join the collection, including Hokusai's Red Fuji, Bierstadt's
 Among the Sierra Nevada, Morisot's The Harbor at Lorient, and a second Monet.
 Lifetime owners get them all at no extra cost.
 
-Paintings open faster, browsing is smoother, and lifetime owners go straight to
-the artwork they choose from the Top Shelf.
+Paintings load faster, and opening artwork from the Top Shelf is smoother for
+lifetime owners.
 
 ## In-app purchase
 
@@ -144,3 +144,7 @@ Create version 1.1 in App Store Connect, select the processed build 9, save the
 copy above, and verify purchase, cancellation, relaunch, and restoration through
 TestFlight on Apple TV. An owner updating from 1.0 must stay unlocked. Local StoreKit tests
 exercise the implementation but do not validate the App Store Connect product.
+
+When 1.1 goes live, run `node Tools/Anatomy/build.mjs --audit` on a Mac to update
+the website's interactive diagram. Until then it shows the 1.0 collection, so its
+daily painting matches the app people have.

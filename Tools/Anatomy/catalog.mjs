@@ -25,6 +25,7 @@ export function readCatalog({ images = false } = {}) {
     shelfRecents: number(source('Gallery Shelf/ContentProvider.swift'), /recentItems.prefix\((\d+)\)/, 'shelf recents'),
     decodes: number(loader, /maxConcurrentOperationCount = (\d+)/, 'decodes'),
     cacheMiB: number(loader, /images.totalCostLimit = (\d+) \* 1024 \* 1024/, 'image cache'),
+    fullScreenMiB: number(loader, /fullScreen.totalCostLimit = (\d+) \* 1024 \* 1024/, 'full-screen cache'),
     previewMiB: number(loader, /previews.totalCostLimit = (\d+) \* 1024 \* 1024/, 'preview cache'),
     transitionSeconds: number(gradients, /transitionDuration: Double = ([\d.]+)/, 'transition'),
     colorIntervalSeconds: number(gradients, /colorChangeInterval: Double = ([\d.]+)/, 'interval'),

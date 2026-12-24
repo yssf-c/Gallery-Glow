@@ -185,7 +185,11 @@ final class HostedLifecycleTests: XCTestCase {
 }
 
 @MainActor @Observable
-private final class LifecycleModel { var phase: ScenePhase = .active }
+private final class LifecycleModel {
+    var phase: ScenePhase = .active
+    /// See `GallerySession.deinit`.
+    nonisolated deinit {}
+}
 
 private struct LifecycleHost: View {
     let session: GallerySession

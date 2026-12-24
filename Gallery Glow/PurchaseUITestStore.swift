@@ -17,6 +17,9 @@ final class PurchaseUITestStore: LifetimeStore {
         (updates, continuation) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1))
     }
 
+    /// See `GallerySession.deinit`.
+    nonisolated deinit {}
+
     func loadOffer() async throws -> LifetimeOffer? {
         loadCount += 1
         if scenario == "unavailable" || (scenario == "retry" && loadCount == 1) { return nil }

@@ -37,7 +37,7 @@ func image(_ image: NSImage, in rect: CGRect) {
 let cards = [
     ("01-gallery-home", "Your own private gallery.", "A daily masterpiece. A whole collection to explore.", "01-living-gallery"),
     ("04-birth-of-venus", "Give great art a bigger stage.", "Timeless paintings, beautifully at home on Apple TV.", "02-great-art"),
-    ("06-artist-klimt", "A closer look at the masters.", "Explore nine artists, one quiet moment at a time.", "03-the-artists"),
+    ("06-artist-klimt", "A closer look at the masters.", "Explore great artists, one quiet moment at a time.", "03-the-artists"),
     ("05-nighthawks", "Set the scene. Stay a while.", "From Hopper’s city nights to Monet’s summer light.", "04-nighthawks"),
     ("07-gradient-aurora", "A little color. A different mood.", "Five animated ambient scenes for the space around you.", "05-ambient-scenes"),
     ("02-creation-of-adam", "A room with a different view.", "Art that fills your screen. Details worth slowing down for.", "06-masterpieces"),

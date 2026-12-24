@@ -276,6 +276,27 @@ actor PaintingImageLoader {
         if inFlight[request]?.id == id { inFlight[request] = nil }
         return image
     }
+
+    /// Loads `request` and meanwhile shows whichever quicker versions finish
+    /// first. The final image never waits for them, and none is shown after it.
+    nonisolated func image(for request: ImageRequest, startingWith card: ImageRequest?,
+                           show: @escaping @MainActor (UIImage) -> Void) async -> UIImage? {
+        guard showsSmallerFirst else { return await image(for: request) }
+        let smaller = Task { @MainActor in
+            for candidate in [card, request.standIn].compactMap({ $0 })
+            where candidate != request && cache.image(for: request) == nil {
+                guard let image = await image(for: candidate), !Task.isCancelled else { continue }
+                show(image)
+            }
+        }
+        return await withTaskCancellationHandler {
+            let image = await image(for: request)
+            smaller.cancel()
+            return image
+        } onCancel: {
+            smaller.cancel()
+        }
+    }
 }
 
 // MARK: - PaintingImage View
@@ -364,18 +385,12 @@ struct PaintingImage: View {
             .task(id: loadID) {
                 guard let request else { return }
                 failedRequest = nil
-                async let decoded = loader.image(for: request)
-                if loader.showsSmallerFirst {
-                    // Skip the card when something is already on screen.
-                    let card = image == nil ? ImageRequest.card(for: imageName, scale: displayScale) : nil
-                    for smaller in [card, request.standIn].compactMap({ $0 })
-                    where smaller != request && loader.cache.image(for: request) == nil {
-                        guard let image = await loader.image(for: smaller), !Task.isCancelled else { continue }
-                        loadedImage = image
-                        loadedName = imageName
-                    }
+                // Skip the card when something is already on screen.
+                let card = image == nil ? ImageRequest.card(for: imageName, scale: displayScale) : nil
+                let image = await loader.image(for: request, startingWith: card) { smaller in
+                    loadedImage = smaller
+                    loadedName = request.imageName
                 }
-                let image = await decoded
                 guard !Task.isCancelled else { return }
                 if let image {
                     withAnimation(reduceMotion ? nil : .easeIn(duration: 0.15)) {

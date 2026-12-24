@@ -10,7 +10,7 @@ the return path through recent history to Apple TV's Top Shelf.
 
 - Base: four rubber feet, a beveled deck, inset perimeter groove, four corner
   fasteners, an engraved nameplate, and a front ruler strip.
-- Catalog: cassette floor, two retaining walls, nine individual artwork slides,
+- Catalog: cassette floor, two retaining walls, one slide for each painting,
   a palette tray, and five gradient chips.
 - Selection: two guide rails, two end stops, a carrier, two bearing shoes, and
   the selected slide.
