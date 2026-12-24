@@ -271,6 +271,7 @@ struct PaintingImage: View {
     let imageName: String
     let contentMode: ContentMode
     let targetSize: CGSize?
+    let motion: LivingArt?
     let allowsRetry: Bool
     let loader: PaintingImageLoader
     let onFailureChange: (Bool) -> Void
@@ -292,11 +293,12 @@ struct PaintingImage: View {
 
     init(_ imageName: String, contentMode: ContentMode = .fill,
          targetSize: CGSize? = nil, allowsRetry: Bool = false,
-         loader: PaintingImageLoader = .shared,
+         loader: PaintingImageLoader = .shared, motion: LivingArt? = nil,
          onFailureChange: @escaping (Bool) -> Void = { _ in }) {
         self.imageName = imageName
         self.contentMode = contentMode
         self.targetSize = targetSize
+        self.motion = motion
         self.allowsRetry = allowsRetry
         self.loader = loader
         self.onFailureChange = onFailureChange
@@ -321,6 +323,7 @@ struct PaintingImage: View {
                         .accessibilityLabel("Artwork")
                         .accessibilityIdentifier("artwork-\(imageName)")
                         .aspectRatio(contentMode: contentMode)
+                        .modifier(PaintingMotion(art: failed || loading ? nil : motion))
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
                 }
                 if failed {

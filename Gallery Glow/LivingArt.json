@@ -1,0 +1,128 @@
+{
+  "Klimt/curled_up_girl_on_bed_1974.83.1": {
+    "id": 1,
+    "horizon": 0,
+    "center": 0,
+    "travel": 0
+  },
+  "Munch/Linde_Frieze": {
+    "id": 2,
+    "horizon": 21,
+    "center": 205,
+    "travel": 101
+  },
+  "Michelangelo/Creation_of_Adam": {
+    "id": 3,
+    "horizon": 0,
+    "center": 0,
+    "travel": 0
+  },
+  "Hopper/Nighthawks": {
+    "id": 4,
+    "horizon": 0,
+    "center": 0,
+    "travel": 0
+  },
+  "Botticelli/Birth_of_Venus": {
+    "id": 5,
+    "horizon": 69,
+    "center": 132,
+    "travel": 8
+  },
+  "Monet/Stacks_of_Wheat_End_of_Summer": {
+    "id": 6,
+    "horizon": 55,
+    "center": 145,
+    "travel": 142
+  },
+  "Monet/Cliffs_at_Pourville": {
+    "id": 7,
+    "horizon": 58,
+    "center": 150,
+    "travel": 138
+  },
+  "Church/Heart_of_the_Andes": {
+    "id": 8,
+    "horizon": 60,
+    "center": 69,
+    "travel": 44
+  },
+  "Leutze/Washington_Crossing_the_Delaware": {
+    "id": 9,
+    "horizon": 76,
+    "center": 89,
+    "travel": 36
+  },
+  "Post/A_Brazilian_Landscape": {
+    "id": 10,
+    "horizon": 99,
+    "center": 96,
+    "travel": 191
+  },
+  "Avercamp/Winter_Landscape_with_Ice_Skaters": {
+    "id": 11,
+    "horizon": 85,
+    "center": 173,
+    "travel": 58
+  },
+  "Hokusai/Fine_Wind_Clear_Weather": {
+    "id": 12,
+    "horizon": 140,
+    "center": 66,
+    "travel": 42
+  },
+  "Bierstadt/Among_the_Sierra_Nevada": {
+    "id": 13,
+    "horizon": 105,
+    "center": 141,
+    "travel": 38
+  },
+  "Morisot/The_Harbor_at_Lorient": {
+    "id": 14,
+    "horizon": 76,
+    "center": 114,
+    "travel": 139
+  },
+  "Hiroshige/Eight_Views_of_Kanazawa_at_Night": {
+    "id": 15,
+    "horizon": 65,
+    "center": 172,
+    "travel": 0
+  },
+  "Homer/Breezing_Up": {
+    "id": 16,
+    "horizon": 114,
+    "center": 219,
+    "travel": 23
+  },
+  "Constable/Wivenhoe_Park": {
+    "id": 17,
+    "horizon": 88,
+    "center": 159,
+    "travel": 119
+  },
+  "Cropsey/Autumn_On_the_Hudson_River": {
+    "id": 18,
+    "horizon": 92,
+    "center": 161,
+    "travel": 16
+  },
+  "Boudin/The_Beach_at_Villerville": {
+    "id": 19,
+    "horizon": 117,
+    "center": 135,
+    "travel": 138
+  },
+  "Cuyp/Landscape_with_Herdsmen": {
+    "id": 20,
+    "horizon": 113,
+    "center": 89,
+    "travel": 103
+  },
+  "Lane/Becalmed_off_Halfway_Rock": {
+    "id": 21,
+    "horizon": 126,
+    "center": 150,
+    "travel": 51
+  }
+}

@@ -15,6 +15,14 @@ struct ScreensaverView: View {
     @FocusState private var hasRemoteFocus: Bool
     @State private var showInfo = false
     @State private var showControls = true
+    @AppStorage("gallery.livePainting") private var prefersLive = false
+    @State private var controlsID = UUID()
+    @State private var weather: ArtWeather = .clear
+    @State private var local = LocalArtWeather()
+    @State private var askingForLocation = false
+    @State private var flow: Image?
+    @State private var maskID: String?
+    @State private var unavailable = false
     @State private var imageFailed = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let imageAspectRatio: CGFloat
@@ -42,6 +50,59 @@ struct ScreensaverView: View {
         return abs(imageAspectRatio - screenAspectRatio) / screenAspectRatio < aspectRatioTolerance
     }
 
+    private var recipe: ArtRecipe? { ArtRecipe.catalog[painting.imageName] }
+
+    private var wantsMotion: Bool {
+        prefersLive && !reduceMotion && !imageFailed && scenePhase == .active && recipe != nil
+    }
+
+    private var motion: LivingArt? {
+        guard wantsMotion, maskID == painting.id, let recipe, let flow else { return nil }
+        return LivingArt(recipe: recipe, mask: flow, weather: weather.conditions(local.conditions))
+    }
+
+    private var modeMessage: String? {
+        if prefersLive && reduceMotion { return "Reduce Motion is on · Showing Original" }
+        if prefersLive && unavailable { return "Live unavailable · Showing Original" }
+        if wantsMotion && maskID != painting.id { return "Preparing Live…" }
+        return weather == .local && wantsMotion ? local.status : nil
+    }
+
+    private func remote(_ direction: MoveCommandDirection) {
+        guard !imageFailed, recipe != nil else { return }
+        controlsID = UUID()
+        switch direction {
+        case .left:
+            prefersLive = false
+            weather = .clear
+        case .right:
+            prefersLive = true
+        case .down where motion != nil:
+            switch weather {
+            case .clear: weather = .overcast
+            case .overcast: weather = .rain
+            case .rain: askingForLocation = true
+            case .local: weather = .clear
+            }
+        default: break
+        }
+    }
+
+    private func prepareMotion() async {
+        flow = nil
+        maskID = nil
+        unavailable = false
+        guard wantsMotion else { return }
+        guard ArtRenderer.available, let url = recipe?.maskURL,
+              let loaded = await ArtRenderer.loadMask(url) else {
+            if !Task.isCancelled { unavailable = true }
+            return
+        }
+        guard !Task.isCancelled else { return }
+        flow = Image(uiImage: loaded)
+        maskID = painting.id
+    }
+
     var body: some View {
         GeometryReader { geometry in
             ZStack {
@@ -66,7 +127,7 @@ struct ScreensaverView: View {
 
                 // Painting image - fill for 16:9-ish images, fit for others
                 PaintingImage(painting.imageName, contentMode: shouldFillScreen ? .fill : .fit, allowsRetry: true, loader: loader,
-                              onFailureChange: { imageFailed = $0 })
+                              motion: motion, onFailureChange: { imageFailed = $0 })
                     .frame(width: geometry.size.width, height: geometry.size.height)
                     .clipped()
 
@@ -95,11 +156,9 @@ struct ScreensaverView: View {
                         .background(.black.opacity(0.78), in: RoundedRectangle(cornerRadius: 3))
                         .transition(.opacity)
                     }
-                    if showControls {
-                        Text("Play/Pause for artwork info · Back to gallery")
-                            .font(.caption)
-                            .padding(16)
-                            .background(.regularMaterial, in: Capsule())
+                    if (showControls || showInfo) && !imageFailed {
+                        ArtModeBar(live: motion != nil, weather: recipe.map { weather.label(for: $0) } ?? "",
+                                   message: modeMessage)
                             .transition(.opacity)
                     }
                 }
@@ -112,10 +171,24 @@ struct ScreensaverView: View {
         .accessibilityLabel("\(painting.title), \(painting.artistName)")
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: showInfo)
         .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: showControls)
-        .task(id: painting.id) {
+        .task(id: controlsID) {
             showControls = true
             do { try await Task.sleep(for: .seconds(5)) } catch { return }
             showControls = false
+        }
+        .task(id: wantsMotion ? painting.id : nil) { await prepareMotion() }
+        .onChange(of: weather == .local, initial: true) { _, enabled in local.selectLocal(enabled) }
+        .onDisappear { local.selectLocal(false) }
+        .task(id: motion != nil && weather == .local ? local.revision : nil) {
+            if motion != nil && weather == .local { await local.refresh() }
+        }
+        .onChange(of: painting.id) { _, _ in controlsID = UUID() }
+        .onChange(of: local.status) { _, _ in controlsID = UUID() }
+        .alert("Use local weather?", isPresented: $askingForLocation) {
+            Button("Use Local Weather") { weather = .local; controlsID = UUID() }
+            Button("Use Clear Skies", role: .cancel) { weather = .clear; controlsID = UUID() }
+        } message: {
+            Text("MET Norway will receive your IP address and approximate location rounded to 0.1°. Forecasts are adapted under CC BY 4.0. Other modes work offline.")
         }
         .focusable(!imageFailed)
         .focused($hasRemoteFocus)
@@ -127,6 +200,7 @@ struct ScreensaverView: View {
         .onChange(of: imageFailed) { _, failed in
             hasRemoteFocus = scenePhase == .active && !failed
         }
+        .onMoveCommand(perform: remote)
         .onPlayPauseCommand {
             showInfo.toggle()
         }
