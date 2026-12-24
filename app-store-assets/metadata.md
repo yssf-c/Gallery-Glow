@@ -48,7 +48,7 @@ Use the native `08-lifetime-pass.png` capture as the IAP review screenshot.
 - Subtitle: **Classic art on your TV**
 - Primary category: **Entertainment**; secondary: **Lifestyle**
 - App price: **Free**, with an optional non-consumable purchase
-- App privacy: **Data Not Collected**
+- Before releasing Live paintings, update App Store Connect privacy for optional coarse location (app functionality). Review MET Norway’s IP and coordinate logging against the current disclosure questions.
 - Copyright: **2026 Youssef Chouay**
 - Platform: **Apple TV, tvOS 18 or later**
 

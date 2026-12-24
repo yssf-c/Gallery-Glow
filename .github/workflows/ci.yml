@@ -49,6 +49,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Ensure the Metal compiler is available
+        run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
       - name: Select installed tvOS simulator
         run: python3 Tools/Release/select_simulator.py >> "$GITHUB_ENV"
       - name: Start the simulator UI for remote focus and accessibility
@@ -64,6 +66,7 @@ jobs:
             -parallel-testing-enabled NO \
             -only-testing:'Gallery GlowTests' \
             -only-testing:'Gallery GlowUITests/PurchaseUITests' \
+            -only-testing:'Gallery GlowUITests/LivingArtUITests' \
             -only-testing:'Gallery GlowUITests/AppearanceUITests' \
             -test-timeouts-enabled YES -maximum-test-execution-time-allowance 180 \
             -resultBundlePath artifacts/tests.xcresult \
