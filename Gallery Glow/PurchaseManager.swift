@@ -73,7 +73,9 @@ final class PurchaseManager {
     func refreshEntitlement() async {
         entitlementRevision += 1
         let revision = entitlementRevision
-        let result = await store.entitlement()
+        // Callers are view tasks. Cancelling one must not cut verification short,
+        // because a truncated check looks the same as "not purchased".
+        let result = await Task { [store] in await store.entitlement() }.value
         guard revision == entitlementRevision else { return }
         apply(result)
     }

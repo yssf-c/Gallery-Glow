@@ -72,6 +72,7 @@ struct PaintingCard: View {
                 }
             }
             .foregroundStyle(GalleryTheme.ink)
+            .background { FullScreenPrefetch(painting: painting) }
         }
         .buttonStyle(GalleryArtworkButtonStyle())
         .focused($isFocused)

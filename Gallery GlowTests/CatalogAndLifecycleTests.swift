@@ -112,7 +112,7 @@ struct CompleteCatalogTests {
         defaults.set(today, forKey: key)
         defaults.removeObject(forKey: versionKey)
         TopShelfManager.shared.refreshIfNeeded()
-        #expect(defaults.integer(forKey: versionKey) == 6)
+        #expect(defaults.integer(forKey: versionKey) == 7)
         #expect(abs((try #require(defaults.object(forKey: key) as? Date)).timeIntervalSinceNow) < 5)
         defaults.set(today, forKey: key)
         TopShelfManager.shared.refreshIfNeeded()

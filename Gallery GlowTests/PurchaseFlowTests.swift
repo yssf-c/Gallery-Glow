@@ -204,6 +204,49 @@ struct PurchaseFlowTests {
         #expect(store.purchaseCalls == 0)
     }
 
+    @Test func ownersOpeningALinkAtLaunchNeverSeeTheStore() async {
+        let store = TestLifetimeStore()
+        store.access = .unlocked
+        let manager = PurchaseManager(store: store)
+        let session = GallerySession(purchases: manager)
+        session.open(URL(string: "galleryglow://gradient/Aurora")!)
+        #expect(session.selection == nil)
+        #expect(!session.isStorePresented)
+        await manager.prepare()
+        session.reconcileAccess()
+        #expect(session.selection == .gradient(.aurora))
+        #expect(!session.isStorePresented)
+    }
+
+    @Test func nonOwnersOpeningALinkAtLaunchReachTheStoreOnceChecked() async throws {
+        let manager = PurchaseManager(store: TestLifetimeStore())
+        let session = GallerySession(purchases: manager)
+        session.open(URL(string: "galleryglow://gradient/Aurora")!)
+        #expect(session.selection == nil)
+        await manager.prepare()
+        session.reconcileAccess()
+        #expect(session.isStorePresented)
+        #expect(session.pendingSelection == .gradient(.aurora))
+
+        // A check that never finishes still leads to the store.
+        let stalled = GallerySession(purchases: PurchaseManager(store: TestLifetimeStore()))
+        stalled.present(.gradient(.aurora))
+        #expect(stalled.selection == nil && !stalled.isStorePresented)
+        for _ in 0..<60 where !stalled.isStorePresented { try await Task.sleep(for: .milliseconds(50)) }
+        #expect(stalled.isStorePresented)
+    }
+
+    @Test func cancellingAViewTaskDoesNotTruncateVerification() async {
+        let store = TestLifetimeStore()
+        store.access = .unlocked
+        store.truncatesWhenCancelled = true
+        let manager = PurchaseManager(store: store)
+        let refresh = Task { await manager.refreshEntitlement() }
+        refresh.cancel()
+        await refresh.value
+        #expect(manager.isUnlocked)
+    }
+
     @Test func onlyTheDailyArtworkIsFreeThroughEveryPaintingLink() async {
         let manager = PurchaseManager(store: TestLifetimeStore())
         await manager.prepare()
@@ -302,12 +345,14 @@ private final class TestLifetimeStore: LifetimeStore {
     var restoreCalls = 0
     var suspendPurchase = false
     var suspendEntitlement = false
+    var truncatesWhenCancelled = false
     var purchaseContinuation: CheckedContinuation<Void, Never>?
     var entitlementContinuation: CheckedContinuation<GalleryEntitlement, Never>?
     init() { (updates, continuation) = AsyncStream.makeStream(bufferingPolicy: .bufferingNewest(1)) }
     func loadOffer() async throws -> LifetimeOffer? { offer }
     func entitlement() async -> GalleryEntitlement {
         if suspendEntitlement { return await withCheckedContinuation { entitlementContinuation = $0 } }
+        if truncatesWhenCancelled && Task.isCancelled { return .locked }
         return access
     }
     func purchase() async throws -> StorePurchaseResult {

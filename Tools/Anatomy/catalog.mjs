@@ -12,7 +12,7 @@ const number = (text, pattern, label) => {
 };
 
 export function readCatalog({ images = false } = {}) {
-  const paintings = [...source('Gallery Glow/PaintingData.swift').matchAll(/Painting\(title: "([^"]+)", year: (\d+), artistName: "([^"]+)", imageName: "([^"]+)", description: "([^"]+)"(?:, forceFullScreen: (true|false))?\)/g)].map(([, title, year, artist, imageName, description, full]) => ({ id: `painting/${imageName}`, kind: 'painting', title, year: Number(year), artist, imageName, description, directorsCut: full === 'true' }));
+  const paintings = [...source('Gallery Glow/PaintingData.swift').matchAll(/Painting\(title: "([^"]+)", year: (\d+), artistName: "([^"]+)", imageName: "([^"]+)", description: "([^"]+)"(?:, aspectRatio: [\d./ ]+)?(?:, forceFullScreen: (true|false))?\)/g)].map(([, title, year, artist, imageName, description, full]) => ({ id: `painting/${imageName}`, kind: 'painting', title, year: Number(year), artist, imageName, description, directorsCut: full === 'true' }));
   const paletteSource = source('Gallery Glow/GradientPalette.swift');
   const paletteNames = [...paletteSource.matchAll(/^    case \w+ = "([^"]+)"/gm)].map(match => match[1]);
   const rgb = [...paletteSource.matchAll(/Color\(red: ([\d.]+), green: ([\d.]+), blue: ([\d.]+)\)/g)].map(([, ...values]) => '#' + values.map(value => Math.round(Number(value) * 255).toString(16).padStart(2, '0')).join(''));

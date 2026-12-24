@@ -64,6 +64,7 @@ for (index, card) in cards.enumerated() {
     try small.representation(using: .jpeg, properties: [.compressionFactor: 0.85])!.write(to: previews.appendingPathComponent(card.3 + ".jpg"))
 }
 // Website screenshots remain unadorned, so the native UI can be inspected.
+// docs/index.html serves gallery-home as 1200 and 1600 px WebP: re-encode both after rendering.
 for (input, name) in [("01-gallery-home", "gallery-home"), ("06-artist-klimt", "gallery-artist"), ("07-gradient-aurora", "gallery-ambient"), ("08-lifetime-pass", "gallery-lifetime")] {
     let shot = NSImage(contentsOf: source.appendingPathComponent(input + ".png"))!
     let bitmap = canvas(width: 1600, height: 900) { image(shot, in: CGRect(x: 0, y: 0, width: 1600, height: 900)) }

@@ -112,6 +112,58 @@ struct PerformanceAndStateTests {
         #expect(downsampleImage(named: "Hopper/Nighthawks", to: .zero) == nil)
     }
 
+    @Test("Every painting ships variants that keep grids and 1080p screens off the master")
+    func shippedVariants() throws {
+        for painting in PaintingData.shared.allPaintings {
+            let master = try #require(UIImage(named: painting.imageName))
+            let card = try #require(UIImage(named: painting.imageName + "-card"), "Missing card: \(painting.id)")
+            let hero = try #require(UIImage(named: painting.imageName + "-hero"), "Missing hero: \(painting.id)")
+            #expect(card.size.height >= 576 && card.size.height < master.size.height)
+            #expect(hero.size.width >= 1920 && hero.size.height >= 1088)
+            let ratio = try #require(painting.aspectRatio)
+            #expect(abs(ratio - master.size.width / master.size.height) < 0.001)
+
+            let request = try #require(ImageRequest.card(for: painting.imageName, scale: 2))
+            let decoded = try #require(downsampleImage(named: painting.imageName, to: request.size,
+                                                       contentMode: request.contentMode)?.cgImage)
+            #expect(decoded.height >= 520 && decoded.height <= 600)
+        }
+    }
+
+    @Test("Opening 4K paintings leaves gallery thumbnails cached")
+    func fullScreenImagesDoNotEvictCards() throws {
+        let cache = ImageCache()
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        func bitmap(_ width: CGFloat, _ height: CGFloat) -> UIImage {
+            UIGraphicsImageRenderer(size: CGSize(width: width, height: height), format: format).image { _ in }
+        }
+        let cards = (0..<12).compactMap { ImageRequest.card(for: "card-\($0)", scale: 2) }
+        for request in cards { cache.insert(bitmap(1024, 576), for: request) }
+        for index in 0..<3 {
+            let request = try #require(ImageRequest(imageName: "full-\(index)", size: CGSize(width: 1920, height: 1080),
+                                                    contentMode: .fill, scale: 2))
+            cache.insert(bitmap(3840, 2160), for: request)
+        }
+        #expect(cards.allSatisfy { cache.image(for: $0) != nil })
+        cache.removeAll()
+        #expect(cards.allSatisfy { cache.image(for: $0) == nil })
+    }
+
+    @Test("Folding hue rotation into mesh colors equals filtering the blended frame")
+    func hueRotationFoldsIntoControlColors() {
+        for degrees in stride(from: -6.0, through: 6.0, by: 1.5) {
+            let rotation = HueRotation(degrees: degrees)
+            let a = hsbToRGB(SIMD4(0.87, 1, 1, 1)), b = hsbToRGB(SIMD4(0.44, 0.9, 0.7, 1))
+            let filtered = rotation.apply(to: a * 0.3 + b * 0.7)
+            let folded = rotation.apply(to: a) * 0.3 + rotation.apply(to: b) * 0.7
+            #expect((filtered - folded).magnitudeMax < 1e-12)
+        }
+        let identity = HueRotation(degrees: 0).apply(to: SIMD3(0.2, 0.5, 0.8))
+        #expect((identity - SIMD3(0.2, 0.5, 0.8)).magnitudeMax < 0.001)
+        #expect(hsbToRGB(SIMD4(1.0 / 3, 1, 1, 1)) == SIMD3(0, 1, 0))
+    }
+
     @Test("Recent items update immediately, deduplicate, persist, and stay bounded")
     func recentItems() throws {
         let suite = "GalleryGlowTests.\(UUID())"
@@ -160,6 +212,10 @@ struct PerformanceAndStateTests {
         #expect(data.paintingOfTheDay(on: start, calendar: calendar) == data.paintingOfTheDay(on: start.addingTimeInterval(86399), calendar: calendar))
         #expect(data.paintingOfTheDay(on: start, calendar: calendar) != data.paintingOfTheDay(on: start.addingTimeInterval(86400), calendar: calendar))
     }
+}
+
+private extension SIMD3 where Scalar == Double {
+    var magnitudeMax: Double { Swift.max(abs(x), abs(y), abs(z)) }
 }
 
 /// A thread-safe probe exercises real worker scheduling, including overlap.

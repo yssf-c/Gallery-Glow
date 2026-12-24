@@ -56,6 +56,8 @@ final class GallerySession {
             self.pendingSelection = nil
             isStorePresented = false
             present(pendingSelection)
+        } else if pendingSelection != nil, !isStorePresented, purchases.entitlement != .checking {
+            showStoreForPendingSelection()
         } else if purchases.entitlement != .checking, let selection,
                   selection.id != freeViewingSelectionID, !canAccess(selection) {
             self.selection = nil
@@ -68,10 +70,12 @@ final class GallerySession {
         linkError = false
         let isDailyArtwork = isFree(selection)
         guard purchases.isUnlocked || isDailyArtwork else {
-            freeViewingSelectionID = nil
             pendingSelection = selection
-            self.selection = nil
-            isStorePresented = true
+            if purchases.entitlement == .checking, !isStorePresented {
+                waitForOwnership(of: selection)
+            } else {
+                showStoreForPendingSelection()
+            }
             return
         }
         pendingSelection = nil
@@ -85,6 +89,24 @@ final class GallerySession {
         case .gradient(let palette):
             RecentlyUsedManager.shared.addGradient(palette: palette.rawValue,
                                                   description: palette.displayDescription)
+        }
+    }
+
+    private func showStoreForPendingSelection() {
+        freeViewingSelectionID = nil
+        selection = nil
+        isStorePresented = true
+    }
+
+    /// Right after launch, ownership is unknown rather than denied. A Top Shelf
+    /// link would otherwise build the whole store for an owner, only to replace
+    /// it. `reconcileAccess()` resolves this; the timeout covers a slow check.
+    private func waitForOwnership(of requested: Selection) {
+        Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(800))
+            guard let self, pendingSelection == requested, !isStorePresented,
+                  purchases.entitlement == .checking else { return }
+            showStoreForPendingSelection()
         }
     }
 

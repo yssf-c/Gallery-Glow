@@ -6,7 +6,6 @@
 //
 
 import SwiftUI
-import ImageIO
 
 // MARK: - Image Downsampling
 
@@ -30,9 +29,6 @@ nonisolated func downsampleImage(
         height: pointSize.height * scale
     )
 
-    if let url = imageURL(for: imageName) {
-        return downsampleFromFile(url: url, targetPixelSize: targetPixelSize, contentMode: contentMode)
-    }
     return downsampleFromAssetCatalog(named: imageName, targetPixelSize: targetPixelSize, contentMode: contentMode)
 }
 
@@ -56,52 +52,29 @@ nonisolated func downsampleScaleFactor(
     return min(factor, 1)
 }
 
-/// Get the file URL for an image bundled as a loose resource (not asset catalog)
-nonisolated private func imageURL(for imageName: String) -> URL? {
-    for ext in ["jpg", "jpeg", "png", "heic"] {
-        if let url = Bundle.main.url(forResource: imageName, withExtension: ext) {
-            return url
-        }
+/// Every artwork ships in three sizes, so a grid never decodes a 9-megapixel
+/// master to fill a thumbnail. `Tools/Art/prepare.py` generates the smaller two.
+nonisolated private let catalogVariants = ["-card", "-hero", ""]
+
+/// The smallest shipped variant that covers the target without upscaling.
+nonisolated private func smallestCatalogImage(
+    named imageName: String, covering target: CGSize, contentMode: ContentMode
+) -> UIImage? {
+    var largest: UIImage?
+    for suffix in catalogVariants {
+        guard let image = UIImage(named: imageName + suffix) else { continue }
+        let widthRatio = target.width / (image.size.width * image.scale)
+        let heightRatio = target.height / (image.size.height * image.scale)
+        let needed = contentMode == .fill ? max(widthRatio, heightRatio) : min(widthRatio, heightRatio)
+        if needed <= 1 { return image }
+        largest = image
     }
-    return nil
+    return largest
 }
 
-/// ImageIO downsampling for file-backed images: decodes directly at thumbnail
-/// size without ever materializing the full-resolution bitmap.
-nonisolated private func downsampleFromFile(url: URL, targetPixelSize: CGSize, contentMode: ContentMode) -> UIImage? {
-    guard let imageSource = CGImageSourceCreateWithURL(url as CFURL, nil) else {
-        return nil
-    }
-
-    var maxPixelSize = max(targetPixelSize.width, targetPixelSize.height)
-    if let properties = CGImageSourceCopyPropertiesAtIndex(imageSource, 0, nil) as? [CFString: Any],
-       let width = properties[kCGImagePropertyPixelWidth] as? CGFloat,
-       let height = properties[kCGImagePropertyPixelHeight] as? CGFloat {
-        let factor = downsampleScaleFactor(
-            imagePixelSize: CGSize(width: width, height: height),
-            targetPixelSize: targetPixelSize,
-            contentMode: contentMode
-        )
-        maxPixelSize = (max(width, height) * factor).rounded(.up)
-    }
-
-    let options: [CFString: Any] = [
-        kCGImageSourceShouldCacheImmediately: true,
-        kCGImageSourceCreateThumbnailFromImageAlways: true,
-        kCGImageSourceCreateThumbnailWithTransform: true,
-        kCGImageSourceThumbnailMaxPixelSize: maxPixelSize
-    ]
-
-    guard let cgImage = CGImageSourceCreateThumbnailAtIndex(imageSource, 0, options as CFDictionary) else {
-        return nil
-    }
-
-    return UIImage(cgImage: cgImage)
-}
-
-/// Downsampling for asset catalog images, which have no file URL.
 nonisolated private func downsampleFromAssetCatalog(named imageName: String, targetPixelSize: CGSize, contentMode: ContentMode) -> UIImage? {
-    guard let original = UIImage(named: imageName) else {
+    guard let original = smallestCatalogImage(named: imageName, covering: targetPixelSize,
+                                              contentMode: contentMode) else {
         return nil
     }
 
@@ -115,9 +88,10 @@ nonisolated private func downsampleFromAssetCatalog(named imageName: String, tar
         contentMode: contentMode
     )
 
-    // Already at or below target size: just force-decode off the main thread so
-    // display doesn't hitch on first draw.
-    if factor >= 1 {
+    // At or near the target size: just force-decode off the main thread so
+    // display doesn't hitch on first draw. Resampling by a few percent would
+    // cost a second full-size bitmap for no visible gain.
+    if factor > 0.9 {
         return original.preparingForDisplay() ?? original
     }
 
@@ -165,6 +139,13 @@ nonisolated struct ImageRequest: Hashable, Sendable {
 
     var size: CGSize { CGSize(width: pixelWidth, height: pixelHeight) }
     var contentMode: ContentMode { fillsFrame ? .fill : .fit }
+    /// One shared bitmap per painting for every grid. A narrow `.fill` target
+    /// means "cover this height", so the whole painting is decoded uncropped.
+    static let cardSize = CGSize(width: 64, height: 260)
+    static func card(for imageName: String, scale: CGFloat) -> ImageRequest? {
+        ImageRequest(imageName: imageName, size: cardSize, contentMode: .fill, scale: scale)
+    }
+
     var cacheKey: String { "\(imageName)_\(pixelWidth)x\(pixelHeight)_\(fillsFrame)" }
 }
 
@@ -173,17 +154,27 @@ nonisolated struct ImageRequest: Hashable, Sendable {
 nonisolated final class ImageCache: @unchecked Sendable {
     static let shared = ImageCache()
     private let images = NSCache<NSString, UIImage>()
+    /// A 4K bitmap is about 35 MB. Sharing a budget with thumbnails would evict
+    /// the whole gallery each time a painting opens.
+    private let fullScreen = NSCache<NSString, UIImage>()
     private let previews = NSCache<NSString, UIImage>()
 
     init() {
         images.totalCostLimit = 64 * 1024 * 1024
         images.countLimit = 80
-        previews.totalCostLimit = 12 * 1024 * 1024
-        previews.countLimit = 30
+        fullScreen.totalCostLimit = 96 * 1024 * 1024
+        fullScreen.countLimit = 2
+        // Card-sized previews are the same objects held by `images`.
+        previews.totalCostLimit = 48 * 1024 * 1024
+        previews.countLimit = 40
+    }
+
+    private func store(for request: ImageRequest) -> NSCache<NSString, UIImage> {
+        request.pixelWidth >= 1920 ? fullScreen : images
     }
 
     func image(for request: ImageRequest) -> UIImage? {
-        images.object(forKey: request.cacheKey as NSString)
+        store(for: request).object(forKey: request.cacheKey as NSString)
     }
 
     func preview(for imageName: String) -> UIImage? {
@@ -193,7 +184,7 @@ nonisolated final class ImageCache: @unchecked Sendable {
     func insert(_ image: UIImage, for request: ImageRequest) {
         let cost = image.cgImage.map { $0.bytesPerRow * $0.height }
             ?? Int(image.size.width * image.size.height * image.scale * image.scale * 4)
-        images.setObject(image, forKey: request.cacheKey as NSString, cost: cost)
+        store(for: request).setObject(image, forKey: request.cacheKey as NSString, cost: cost)
         if cost <= 4 * 1024 * 1024 {
             previews.setObject(image, forKey: request.imageName as NSString, cost: cost)
         } else if preview(for: request.imageName) == nil {
@@ -208,6 +199,7 @@ nonisolated final class ImageCache: @unchecked Sendable {
 
     func removeAll() {
         images.removeAllObjects()
+        fullScreen.removeAllObjects()
         previews.removeAllObjects()
     }
 }
@@ -216,18 +208,22 @@ nonisolated final class ImageCache: @unchecked Sendable {
 /// independently of how many lazy-grid cells SwiftUI creates. Completed work is
 /// cached even if a view leaves, but cancelled consumers never update their UI.
 actor PaintingImageLoader {
-    static let shared = PaintingImageLoader()
+    static let shared = PaintingImageLoader(showsCardFirst: true)
+    /// A cold full-screen open (a Top Shelf link) shows the card within
+    /// milliseconds while the 4K master decodes.
+    nonisolated let showsCardFirst: Bool
     nonisolated let cache: ImageCache
     private let queue: OperationQueue
     private let decode: @Sendable (ImageRequest) -> UIImage?
     private var inFlight: [ImageRequest: (id: UUID, task: Task<UIImage?, Never>)] = [:]
 
-    init(cache: ImageCache = .shared,
+    init(cache: ImageCache = .shared, showsCardFirst: Bool = false,
          decode: @escaping @Sendable (ImageRequest) -> UIImage? = { request in
              downsampleImage(named: request.imageName, to: request.size,
                              contentMode: request.contentMode)
          }) {
         self.cache = cache
+        self.showsCardFirst = showsCardFirst
         self.decode = decode
         queue = OperationQueue()
         queue.name = "com.galleryglow.image-decoding"
@@ -235,7 +231,7 @@ actor PaintingImageLoader {
         queue.qualityOfService = .userInitiated
     }
 
-    func image(for request: ImageRequest) async -> UIImage? {
+    func image(for request: ImageRequest, isPrefetch: Bool = false) async -> UIImage? {
         guard !Task.isCancelled else { return nil }
         if let image = cache.image(for: request) { return image }
         if let work = inFlight[request] { return await work.task.value }
@@ -253,7 +249,9 @@ actor PaintingImageLoader {
                 }
                 // A selected full-screen painting should not sit behind a queue
                 // of offscreen thumbnail work from rapid scrolling.
-                operation.queuePriority = request.pixelWidth >= 1280 ? .veryHigh : .normal
+                // Speculative work waits for everything on screen.
+                operation.queuePriority = isPrefetch ? .low
+                    : (request.pixelWidth >= 1280 ? .veryHigh : .normal)
                 queue.addOperation(operation)
             }
             return image
@@ -271,6 +269,7 @@ struct PaintingImage: View {
     let imageName: String
     let contentMode: ContentMode
     let targetSize: CGSize?
+    let decodeMode: ContentMode
     let allowsRetry: Bool
     let loader: PaintingImageLoader
     let onFailureChange: (Bool) -> Void
@@ -291,12 +290,14 @@ struct PaintingImage: View {
     }
 
     init(_ imageName: String, contentMode: ContentMode = .fill,
-         targetSize: CGSize? = nil, allowsRetry: Bool = false,
+         targetSize: CGSize? = nil, decodeMode: ContentMode? = nil,
+         allowsRetry: Bool = false,
          loader: PaintingImageLoader = .shared,
          onFailureChange: @escaping (Bool) -> Void = { _ in }) {
         self.imageName = imageName
         self.contentMode = contentMode
         self.targetSize = targetSize
+        self.decodeMode = decodeMode ?? contentMode
         self.allowsRetry = allowsRetry
         self.loader = loader
         self.onFailureChange = onFailureChange
@@ -305,7 +306,7 @@ struct PaintingImage: View {
     var body: some View {
         GeometryReader { geometry in
             let request = ImageRequest(imageName: imageName, size: targetSize ?? geometry.size,
-                                       contentMode: contentMode, scale: displayScale)
+                                       contentMode: decodeMode, scale: displayScale)
             let image = request.flatMap { loader.cache.image(for: $0) }
                 ?? (loadedName == imageName ? loadedImage : nil)
                 ?? loader.cache.preview(for: imageName)
@@ -347,6 +348,12 @@ struct PaintingImage: View {
             .task(id: loadID) {
                 guard let request else { return }
                 failedRequest = nil
+                if loader.showsCardFirst, loader.cache.preview(for: imageName) == nil,
+                   let card = ImageRequest.card(for: imageName, scale: displayScale), card != request,
+                   let preview = await loader.image(for: card), !Task.isCancelled {
+                    loadedImage = preview
+                    loadedName = imageName
+                }
                 let image = await loader.image(for: request)
                 guard !Task.isCancelled else { return }
                 if let image {
@@ -372,25 +379,49 @@ struct PaintingImage: View {
     }
 }
 
+// MARK: - Prefetching
+
+nonisolated private struct PrefetchesArtworkKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+extension EnvironmentValues {
+    /// Whether focusing a painting may decode it full screen ahead of a click.
+    /// Off for locked works, whose click leads to the store instead.
+    nonisolated var prefetchesArtwork: Bool {
+        get { self[PrefetchesArtworkKey.self] }
+        set { self[PrefetchesArtworkKey.self] = newValue }
+    }
+}
+
+/// Place behind a focusable painting. Resting on it decodes the full-screen
+/// image, so opening it needs no decode at all.
+struct FullScreenPrefetch: View {
+    let painting: Painting
+    @Environment(\.isFocused) private var isFocused
+    @Environment(\.prefetchesArtwork) private var isEnabled
+    @Environment(\.displayScale) private var displayScale
+
+    var body: some View {
+        Color.clear
+            .accessibilityHidden(true)
+            .task(id: isFocused && isEnabled) {
+                guard isFocused, isEnabled else { return }
+                // Ignore works the viewer is only scrolling past.
+                do { try await Task.sleep(for: .milliseconds(300)) } catch { return }
+                guard let request = ImageRequest(imageName: painting.imageName,
+                                                 size: CGSize(width: 1920, height: 1080),
+                                                 contentMode: .fill, scale: displayScale) else { return }
+                _ = await PaintingImageLoader.shared.image(for: request, isPrefetch: true)
+            }
+    }
+}
+
 // MARK: - Aspect Ratio Helper
 
-/// Get the aspect ratio of an image without loading the full image
+/// Fallback for artwork outside the catalog. Catalog paintings carry their own
+/// `aspectRatio`, so view bodies never touch image files.
 nonisolated func getImageAspectRatio(for imageName: String) -> CGFloat? {
-    // Try to get image properties without loading full image
-    if let url = imageURL(for: imageName),
-       let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-       let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
-       let width = properties[kCGImagePropertyPixelWidth] as? CGFloat,
-       let height = properties[kCGImagePropertyPixelHeight] as? CGFloat,
-       height > 0 {
-        return width / height
-    }
-
-    // Asset catalog: UIImage(named:) reads dimensions from metadata without
-    // decoding pixels, so this stays cheap.
-    if let image = UIImage(named: imageName) {
-        return image.size.width / image.size.height
-    }
-
-    return nil
+    guard let image = UIImage(named: imageName), image.size.height > 0 else { return nil }
+    return image.size.width / image.size.height
 }
