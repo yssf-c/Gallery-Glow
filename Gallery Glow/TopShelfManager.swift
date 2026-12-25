@@ -14,13 +14,13 @@ class TopShelfManager {
     
     private let lastRefreshDateKey = "TopShelfLastRefreshDate"
     private let designVersionKey = "TopShelfDesignVersion"
-    private let designVersion = 6
+    private let designVersion = 7
     
     private init() {}
     
     /// Refresh the top shelf if the day has changed since the last refresh
     func refreshIfNeeded() {
-        // Refresh on the first launch after a shelf redesign, even if the
+        // Refresh on the first launch after the shelf or catalog changes, even if the
         // previous version already refreshed earlier today.
         guard UserDefaults.standard.integer(forKey: designVersionKey) == designVersion else {
             refresh()

@@ -87,6 +87,16 @@ final class StoreKitIntegrationTests: XCTestCase {
         XCTAssertTrue(manager.isUnlocked, "Historical verified ownership must still restore")
         let current = try await testSession.buyProduct(identifier: PurchaseManager.lifetimeProductID)
         try testSession.refundTransaction(identifier: UInt(old.id))
+        // StoreKit's test service can drop a refund issued while it is still
+        // applying the previous one. Wait until the first is visible.
+        for _ in 0..<50 {
+            var revoked = false
+            for await result in Transaction.all where result.unsafePayloadValue.id == old.id {
+                revoked = revoked || result.unsafePayloadValue.revocationDate != nil
+            }
+            if revoked { break }
+            try await Task.sleep(for: .milliseconds(100))
+        }
         await manager.refreshEntitlement()
         XCTAssertTrue(manager.isUnlocked, "Refunding one product cannot revoke the other purchase")
         try testSession.refundTransaction(identifier: UInt(current.id))

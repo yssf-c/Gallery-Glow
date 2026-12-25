@@ -51,13 +51,50 @@ for path in (ROOT / 'Gallery Glow/Assets.xcassets').rglob('Contents.json'):
         if filename and not (path.parent / filename).exists():
             errors.append(f'Missing asset: {path.parent / filename}')
 
+# Every painting ships as a 4K master plus card and hero sizes. A missing or
+# undersized variant would silently fall back to decoding the master.
+def jpeg_info(path):
+    data = path.read_bytes()
+    index = 2
+    while index < len(data) - 9:
+        marker, length = data[index + 1], struct.unpack('>H', data[index + 2:index + 4])[0]
+        if marker in (0xC0, 0xC1, 0xC2):
+            height, width = struct.unpack('>HH', data[index + 5:index + 9])
+            return width, height, marker == 0xC2
+        index += 2 + length
+    raise ValueError(f'Not a JPEG: {path}')
+
+assets = ROOT / 'Gallery Glow/Assets.xcassets'
+catalog = (ROOT / 'Gallery Glow/PaintingData.swift').read_text()
+paintings = re.findall(r'imageName: "([^"]+)", description: "[^"]+", aspectRatio: (\d+)\.0 / (\d+)\.0', catalog)
+if not paintings or len(paintings) != catalog.count('Painting(title:'):
+    errors.append('Every Painting needs an aspectRatio written as width.0 / height.0')
+for name, width, height in paintings:
+    sizes = {}
+    for suffix in ['', '-card', '-hero']:
+        found = list((assets / f'{name}{suffix}.imageset').glob('*.jpg'))
+        if len(found) != 1:
+            errors.append(f'{name}{suffix}: expected one JPEG; run Tools/Art/prepare.py')
+            continue
+        *sizes[suffix], progressive = jpeg_info(found[0])
+        if progressive:
+            errors.append(f'{name}{suffix}: progressive JPEGs decode slowly; use baseline')
+    if '' in sizes and sizes[''] != [int(width), int(height)]:
+        errors.append(f'{name}: aspectRatio does not match the {sizes[""]} master')
+    if '-card' in sizes and sizes['-card'][1] < 576:
+        errors.append(f'{name}: card is too small')
+    if '-hero' in sizes and (sizes['-hero'][0] < 1920 or sizes['-hero'][1] < 1088):
+        errors.append(f'{name}: hero is too small')
+    for prefix in ['', 'featured_']:
+        if not (ROOT / 'Gallery Shelf/TopShelfImages' / f'{prefix}{name.replace("/", "_")}.jpg').exists():
+            errors.append(f'{name}: missing {prefix or "standard "}Top Shelf card')
+
 # Profiles for forthcoming artwork may be present before the catalog changes.
 profiles = json.loads((ROOT / 'Tools/LivingArt/profiles.json').read_text())
 recipes = json.loads((ROOT / 'Gallery Glow/LivingArt.json').read_text())
 if recipes != {name: {k: profile[k] for k in ('id', 'horizon', 'center', 'travel')}
                for name, profile in profiles.items()}:
     errors.append('Regenerate LivingArt.json with Tools/LivingArt/generate.py')
-catalog = (ROOT / 'Gallery Glow/PaintingData.swift').read_text()
 for name in re.findall(r'imageName: "([^"]+)"', catalog):
     if name not in recipes:
         errors.append(f'Missing Live profile for {name}')
@@ -70,6 +107,8 @@ project = (ROOT / 'Gallery Glow.xcodeproj/project.pbxproj').read_text()
 versions = set(re.findall(r'CURRENT_PROJECT_VERSION = (\d+);', project))
 if len(versions) != 1:
     errors.append('App, extension and test build numbers must match')
+if len(set(re.findall(r'MARKETING_VERSION = ([\d.]+);', project))) != 1:
+    errors.append('App, extension and test versions must match')
 manager = (ROOT / 'Gallery Glow/PurchaseManager.swift').read_text()
 product_id = re.search(r'lifetimeProductID = "([^"]+)"', manager).group(1)
 storekit = json.loads((ROOT / 'Gallery GlowTests/GalleryGlow.storekit').read_text())
@@ -104,4 +143,4 @@ for path in brand.rglob('*.png'):
 
 if errors:
     raise SystemExit('\n'.join(errors))
-print(f'Validated {len(pages)} pages, local links, asset references, build versions, product ID, and {len(screens)} screenshots.')
+print(f'Validated {len(pages)} pages, {len(paintings)} paintings, local links, asset references, build versions, product ID, and {len(screens)} screenshots.')

@@ -32,14 +32,17 @@ nonisolated struct Painting: Identifiable, Hashable, Sendable {
     let artistName: String
     let imageName: String
     let description: String
+    /// Width over height of the shipped image. `validate.py` checks it against the file.
+    let aspectRatio: Double?
     let forceFullScreen: Bool
 
-    init(title: String, year: Int, artistName: String, imageName: String, description: String, forceFullScreen: Bool = false) {
+    init(title: String, year: Int, artistName: String, imageName: String, description: String, aspectRatio: Double? = nil, forceFullScreen: Bool = false) {
         self.title = title
         self.year = year
         self.artistName = artistName
         self.imageName = imageName
         self.description = description
+        self.aspectRatio = aspectRatio
         self.forceFullScreen = forceFullScreen
     }
 }

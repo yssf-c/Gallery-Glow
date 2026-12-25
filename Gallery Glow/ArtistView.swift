@@ -4,7 +4,7 @@ struct ArtistView: View {
     let artist: Artist
     let onSelect: (Painting) -> Void
     @Environment(\.dismiss) private var dismiss
-    private let columns = [GridItem(.adaptive(minimum: 480, maximum: 760), spacing: 48)]
+    private let columns = [GridItem(.adaptive(minimum: 480, maximum: 760), spacing: 48, alignment: .top)]
 
     var body: some View {
         ScrollView {
@@ -29,7 +29,10 @@ struct ArtistView: View {
                 } else {
                     LazyVGrid(columns: columns, alignment: .leading, spacing: 48) {
                         ForEach(artist.paintings) { painting in
-                            PaintingCard(painting: painting) { onSelect(painting) }
+                            PaintingCard(painting: painting,
+                                         takesInitialFocus: painting.id == artist.paintings.first?.id) {
+                                onSelect(painting)
+                            }
                         }
                     }
                 }
@@ -38,6 +41,9 @@ struct ArtistView: View {
                         .font(.system(size: 21, weight: .medium))
                 }
                 .buttonStyle(GalleryButtonStyle())
+                // As wide as the grid, so Down reaches it from any column.
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .focusSection()
             }
             .padding(.horizontal, 64)
             .padding(.vertical, 35)
@@ -52,9 +58,19 @@ struct ArtistView: View {
 struct PaintingCard: View {
     let painting: Painting
     var featured = false
+    var takesInitialFocus = true
     let onSelect: () -> Void
     @FocusState private var isFocused: Bool
+
     var body: some View {
+        if takesInitialFocus {
+            card.defaultFocus($isFocused, true)
+        } else {
+            card
+        }
+    }
+
+    private var card: some View {
         Button(action: onSelect) {
             Group {
                 if featured {
@@ -72,12 +88,12 @@ struct PaintingCard: View {
                 }
             }
             .foregroundStyle(GalleryTheme.ink)
+            .background { FullScreenPrefetch(painting: painting) }
         }
         .buttonStyle(GalleryArtworkButtonStyle())
         .focused($isFocused)
-        .defaultFocus($isFocused, true)
         .accessibilityIdentifier("artist-painting-\(painting.imageName)")
-        .accessibilityLabel("\(painting.title), \(painting.year)")
+        .accessibilityLabel("\(painting.title), \(String(painting.year))")
         .accessibilityHint("Open painting full screen")
     }
 

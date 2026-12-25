@@ -1,13 +1,13 @@
-# Gallery Glow — build 1.0 (7)
+# Gallery Glow — build 1.1 (9)
 
-Release package prepared October 14, 2026. This document is the source for the
+Release package updated December 24, 2026. This document is the source for the
 updated listing; publishing the website or uploading a TestFlight build does not
 submit the app for App Review.
 
 Gallery Glow 1.0 is now available on the
 [App Store](https://apps.apple.com/app/id6779811163). The public listing was
-verified October 28, 2026; the submission instructions below remain as release
-reference material.
+verified October 28, 2026. Version 1.1 is the first update: it adds 12 works and
+faster artwork loading. The In-App Purchase is unchanged.
 
 ## URLs and contact
 
@@ -28,7 +28,8 @@ GitHub Pages publishes `main`, folder `/docs`.
 Use the eight 3840 × 2160 PNGs in `app-store-assets/release-1.0-7/`, in filename
 order. They wrap fresh screenshots of the current app in a coordinated paper,
 ink, and gold presentation. Images elsewhere in `app-store-assets/` are historical
-and must not be mixed into this set.
+and must not be mixed into this set. They show the 1.0 collection of nine artists;
+retake them before advertising the larger one.
 
 1. `01-living-gallery.png` — actual home and daily free artwork
 2. `02-great-art.png` — Botticelli in full screen
@@ -68,9 +69,9 @@ Browse the collection freely. Enjoy the Painting of the Day in full screen at no
 cost, with a different work selected each day.
 
 EXPLORE THE COLLECTION
-Discover works by Botticelli, Monet, Hopper, Klimt, Munch, Michelangelo, Church,
-Leutze, and Post. Browse by artist, revisit your favorites in Recently Viewed,
-and open artwork directly from Apple TV's Top Shelf.
+Discover 21 works by 20 artists, from Botticelli, Michelangelo, and Monet to
+Hokusai, Hiroshige, Morisot, Homer, and Bierstadt. Browse by artist, revisit your
+favorites in Recently Viewed, and open artwork directly from Apple TV's Top Shelf.
 
 CHANGE THE ATMOSPHERE
 Choose from five animated ambient scenes: Ocean Blue, Sunrise Gold, Aurora,
@@ -94,9 +95,16 @@ art,paintings,monet,hopper,museum,ambient,screensaver,frame tv,relax,classic,gra
 
 ## What's new
 
-A refreshed gallery with light and dark appearance, a free daily painting,
-redesigned Top Shelf previews, and a one-time lifetime unlock with purchase
-restoration. Improved artwork loading, remote navigation, and ambient scenes.
+Twelve new works join the collection, including Hokusai's Fine Wind, Clear Weather
+("Red Fuji"), Bierstadt's Among the Sierra Nevada, Morisot's The Harbor at
+Lorient, and a second Monet.
+Lifetime owners get them all at no extra cost.
+
+Press Right on the remote while viewing a painting to bring it gently to life, and
+Down to change its weather. Press Left for the original.
+
+Paintings load faster, and opening artwork from the Top Shelf is smoother for
+lifetime owners.
 
 ## In-app purchase
 
@@ -131,13 +139,20 @@ beside **Keep browsing**. If the paywall was opened for an artwork, a successful
 purchase or restore continues to that artwork. Back/Menu returns to browsing.
 Owners see **Your lifetime pass** on the home screen.
 
-Test the new build and its accompanying product together in Apple's sandbox.
-The previous 1.0 (5) submission removed payment; this build restores the purchase
-entry points and transaction flow.
+While viewing a painting, press Right for the optional Live version and Left for the
+original. In Live, Down changes the weather. Location is optional and requested only
+after the viewer selects **Use Local Weather**; everything else works without it.
+
+This update adds artwork, Live paintings, and faster loading. The purchase, its price, and its entry
+points are the same as in version 1.0.
 
 ## Before App Review submission
 
-Select the new processed build, attach the non-consumable, save the URLs and
-copy above, replace the old screenshots, and verify purchase, cancellation,
-relaunch, and restoration through TestFlight on Apple TV. Local StoreKit tests
+Create version 1.1 in App Store Connect, select the processed build 9, save the
+copy above, and verify purchase, cancellation, relaunch, and restoration through
+TestFlight on Apple TV. An owner updating from 1.0 must stay unlocked. Local StoreKit tests
 exercise the implementation but do not validate the App Store Connect product.
+
+When 1.1 goes live, run `node Tools/Anatomy/build.mjs --audit` on a Mac to update
+the website's interactive diagram. Until then it shows the 1.0 collection, so its
+daily painting matches the app people have.

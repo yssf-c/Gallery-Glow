@@ -74,6 +74,97 @@ struct PerformanceAndStateTests {
         #expect(probe.count == 1)
     }
 
+    @Test("Selecting a painting that is still queued for prefetch moves it to the front")
+    func selectingAPrefetchRaisesItsPriority() async throws {
+        let gate = DispatchSemaphore(value: 0)
+        let order = DecodeOrder()
+        let probe = DecodeProbe()
+        let loader = PaintingImageLoader(cache: ImageCache(), decode: { request in
+            order.append(request.imageName)
+            if request.imageName.hasPrefix("busy") { _ = gate.wait(timeout: .now() + 10) }
+            return probe.decode(request)
+        })
+        func request(_ name: String, width: CGFloat) -> ImageRequest {
+            ImageRequest(imageName: name, size: CGSize(width: width, height: 225), contentMode: .fill, scale: 1)!
+        }
+        await withTaskGroup(of: Void.self) { group in
+            // Fill both decoding slots, then queue a prefetch behind thumbnails.
+            for name in ["busy-1", "busy-2"] {
+                group.addTask { _ = await loader.image(for: request(name, width: 400)) }
+            }
+            await order.wait(for: 2)
+            group.addTask { _ = await loader.image(for: request("selected", width: 1920), isPrefetch: true) }
+            for index in 0..<4 {
+                group.addTask { _ = await loader.image(for: request("thumbnail-\(index)", width: 400)) }
+            }
+            try? await Task.sleep(for: .milliseconds(250))
+            group.addTask { _ = await loader.image(for: request("selected", width: 1920)) }
+            try? await Task.sleep(for: .milliseconds(250))
+            // One slot opens, so the next decode is the highest priority one.
+            gate.signal()
+            await order.wait(for: 3)
+            gate.signal()
+        }
+        #expect(order.names.dropFirst(2).first == "selected")
+        #expect(order.names.filter { $0 == "selected" }.count == 1)
+    }
+
+    @Test("A finished painting never waits for its own quicker versions")
+    func finalImageDoesNotWaitForSmallerOnes() async throws {
+        let gate = DispatchSemaphore(value: 0)
+        let probe = DecodeProbe()
+        let master = try #require(ImageRequest(imageName: "a", size: CGSize(width: 1920, height: 1080), contentMode: .fill, scale: 2))
+        let card = try #require(ImageRequest.card(for: "a", scale: 2))
+        let loader = PaintingImageLoader(cache: ImageCache(), showsSmallerFirst: true, decode: { request in
+            // Released after the test, or after a limit if the master does wait.
+            if request == card { _ = gate.wait(timeout: .now() + 5) }
+            return probe.decode(request)
+        })
+        var shown = 0
+        let started = ContinuousClock.now
+        #expect(await loader.image(for: master, startingWith: card) { _ in shown += 1 } != nil)
+        #expect(ContinuousClock.now - started < .seconds(4))
+        gate.signal()
+        try await Task.sleep(for: .milliseconds(50))
+        #expect(shown == 0, "A smaller version must not replace the finished painting")
+    }
+
+    @Test("Quicker versions appear in order while a 4K painting decodes")
+    func smallerImagesAppearFirst() async throws {
+        let gate = DispatchSemaphore(value: 0)
+        let probe = DecodeProbe()
+        let master = try #require(ImageRequest(imageName: "a", size: CGSize(width: 1920, height: 1080), contentMode: .fill, scale: 2))
+        let loader = PaintingImageLoader(cache: ImageCache(), showsSmallerFirst: true, decode: { request in
+            if request == master { _ = gate.wait(timeout: .now() + 5) }
+            return probe.decode(request)
+        })
+        var shown = 0
+        let image = await loader.image(for: master, startingWith: .card(for: "a", scale: 2)) { _ in
+            shown += 1
+            if shown == 2 { gate.signal() }
+        }
+        #expect(image != nil)
+        #expect(shown == 2)
+    }
+
+    @Test("A 4K painting shows its prepared 1080p version while it decodes")
+    func standInForLargeRequests() throws {
+        let screen = CGSize(width: 1920, height: 1080)
+        let uhd = try #require(ImageRequest(imageName: "a", size: screen, contentMode: .fill, scale: 2))
+        let hd = try #require(ImageRequest(imageName: "a", size: screen, contentMode: .fill, scale: 1))
+        let card = try #require(ImageRequest.card(for: "a", scale: 2))
+        // Focus prepares exactly the image that opening looks for.
+        #expect(ImageRequest.fullHD(for: "a") == hd)
+        #expect(uhd.standIn == hd)
+        #expect(hd.standIn == nil)
+        #expect(card.standIn == nil)
+        // A wide work framed on the home screen is broad enough, but not tall enough.
+        let framed = try #require(ImageRequest(imageName: "a", size: CGSize(width: 1009, height: 458), contentMode: .fit, scale: 2))
+        #expect(framed.pixelWidth > 1920)
+        #expect(!framed.isFullScreen && framed.standIn == nil)
+        #expect(hd.isFullScreen && uhd.isFullScreen)
+    }
+
     @Test("Large decoded images retain only a small optimistic preview")
     func boundedPreviewSize() async throws {
         let cache = ImageCache()
@@ -110,6 +201,58 @@ struct PerformanceAndStateTests {
         #expect(fill.width < 1000 && fill.height < 1000)
         #expect(downsampleImage(named: "missing-artwork", to: CGSize(width: 400, height: 225)) == nil)
         #expect(downsampleImage(named: "Hopper/Nighthawks", to: .zero) == nil)
+    }
+
+    @Test("Every painting ships variants that keep grids and 1080p screens off the master")
+    func shippedVariants() throws {
+        for painting in PaintingData.shared.allPaintings {
+            let master = try #require(UIImage(named: painting.imageName))
+            let card = try #require(UIImage(named: painting.imageName + "-card"), "Missing card: \(painting.id)")
+            let hero = try #require(UIImage(named: painting.imageName + "-hero"), "Missing hero: \(painting.id)")
+            #expect(card.size.height >= 576 && card.size.height < master.size.height)
+            #expect(hero.size.width >= 1920 && hero.size.height >= 1088)
+            let ratio = try #require(painting.aspectRatio)
+            #expect(abs(ratio - master.size.width / master.size.height) < 0.001)
+
+            let request = try #require(ImageRequest.card(for: painting.imageName, scale: 2))
+            let decoded = try #require(downsampleImage(named: painting.imageName, to: request.size,
+                                                       contentMode: request.contentMode)?.cgImage)
+            #expect(decoded.height >= 520 && decoded.height <= 600)
+        }
+    }
+
+    @Test("Opening 4K paintings leaves gallery thumbnails cached")
+    func fullScreenImagesDoNotEvictCards() throws {
+        let cache = ImageCache()
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1
+        func bitmap(_ width: CGFloat, _ height: CGFloat) -> UIImage {
+            UIGraphicsImageRenderer(size: CGSize(width: width, height: height), format: format).image { _ in }
+        }
+        let cards = (0..<12).compactMap { ImageRequest.card(for: "card-\($0)", scale: 2) }
+        for request in cards { cache.insert(bitmap(1024, 576), for: request) }
+        for index in 0..<3 {
+            let request = try #require(ImageRequest(imageName: "full-\(index)", size: CGSize(width: 1920, height: 1080),
+                                                    contentMode: .fill, scale: 2))
+            cache.insert(bitmap(3840, 2160), for: request)
+        }
+        #expect(cards.allSatisfy { cache.image(for: $0) != nil })
+        cache.removeAll()
+        #expect(cards.allSatisfy { cache.image(for: $0) == nil })
+    }
+
+    @Test("Folding hue rotation into mesh colors equals filtering the blended frame")
+    func hueRotationFoldsIntoControlColors() {
+        for degrees in stride(from: -6.0, through: 6.0, by: 1.5) {
+            let rotation = HueRotation(degrees: degrees)
+            let a = hsbToRGB(SIMD4(0.87, 1, 1, 1)), b = hsbToRGB(SIMD4(0.44, 0.9, 0.7, 1))
+            let filtered = rotation.apply(to: a * 0.3 + b * 0.7)
+            let folded = rotation.apply(to: a) * 0.3 + rotation.apply(to: b) * 0.7
+            #expect((filtered - folded).magnitudeMax < 1e-12)
+        }
+        let identity = HueRotation(degrees: 0).apply(to: SIMD3(0.2, 0.5, 0.8))
+        #expect((identity - SIMD3(0.2, 0.5, 0.8)).magnitudeMax < 0.001)
+        #expect(hsbToRGB(SIMD4(1.0 / 3, 1, 1, 1)) == SIMD3(0, 1, 0))
     }
 
     @Test("Recent items update immediately, deduplicate, persist, and stay bounded")
@@ -162,6 +305,10 @@ struct PerformanceAndStateTests {
     }
 }
 
+private extension SIMD3 where Scalar == Double {
+    var magnitudeMax: Double { Swift.max(abs(x), abs(y), abs(z)) }
+}
+
 /// A thread-safe probe exercises real worker scheduling, including overlap.
 private final class DecodeProbe: @unchecked Sendable {
     private let lock = NSLock()
@@ -193,5 +340,16 @@ private final class DecodeProbe: @unchecked Sendable {
             context.cgContext.setFillColor(UIColor.red.cgColor)
             context.fill(CGRect(x: 0, y: 0, width: 8, height: 8))
         }
+    }
+}
+
+nonisolated private final class DecodeOrder: @unchecked Sendable {
+    private let lock = NSLock()
+    private var recorded: [String] = []
+    var names: [String] { lock.withLock { recorded } }
+    func append(_ name: String) { lock.withLock { recorded.append(name) } }
+    /// Gives up after five seconds, so a regression fails instead of hanging.
+    func wait(for count: Int) async {
+        for _ in 0..<5000 where names.count < count { try? await Task.sleep(for: .milliseconds(1)) }
     }
 }

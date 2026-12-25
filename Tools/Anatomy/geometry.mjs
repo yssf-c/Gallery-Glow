@@ -44,12 +44,14 @@ export function buildGeometry(catalog) {
   slab('stand.label', 'base', label, 0, .7, { tone: 'lo', bevel: 0,
     detail: inset(label, .7, 1.5) + k.faceTextSvg(k.topMatrix([115.5, 78], .7, P), 'GALLERY GLOW', { size: 3, anchor: 'middle', tone: 'mid' }) });
 
-  // Open nine-slide magazine: slots and faces, not an abstract layer stack.
+  // Open slide magazine: slots and faces, not an abstract layer stack. The slides
+  // share the cassette floor, so a larger collection sits closer together.
   const cassette = plan(-158, -65, 58, 65, 2);
   slab('catalog.floor', 'catalog', cassette, 0, 6, { detail: screws(cassette, 6) });
   for (const x of [-158, -104]) slab(`catalog.wall${x}`, 'catalog', plan(x, -65, 4, 65, 1), 6, 14, { detail: line(k.sideSeam(plan(x, -65, 4, 65, 1), 12, P, 5)) });
+  const slideGap = Math.min(6, 48 / Math.max(1, catalog.paintings.length - 1));
   catalog.paintings.forEach((painting, i) => {
-    const y = -59 + i * 6;
+    const y = -59 + i * slideGap;
     slab(`catalog.slide${i}`, 'catalog', plan(-153, y, 48, 1.7, .3), 6, 37, {
       tone: 'hi', bevel: .25, detail: faceRect(-148, y + 1.7, 37, 38, 23) + faceRect(-143, y + 1.7, 33, 28, 15, 'faint'),
       id: `catalog-slide-${i}`,
@@ -132,7 +134,7 @@ export function buildGeometry(catalog) {
   items.sort((a, b) => a.key - b.key);
   A.auditOrExit(R, P, { frames: states, apart: states.at(-1) });
   const scene = items.map(item => `<g class="machine-part" data-system="${item.group}" data-piece="${item.piece}" data-k="${item.key}" data-m="${item.move.join(',')}"${item.id ? ` id="${item.id}"` : ''}>${item.svg}</g>`).join('');
-  const svg = k.figureSvg({ width, height, label: 'An archival slide-viewing bench: nine artwork slides and five palette chips feed one carrier. An admission shutter controls the viewing screen. Image cache cartridges, a ten-slot history rack, and eight Top Shelf mounts complete the return path.',
+  const svg = k.figureSvg({ width, height, label: `An archival slide-viewing bench: ${catalog.paintings.length} artwork slides and ${catalog.palettes.length} palette chips feed one carrier. An admission shutter controls the viewing screen. Image cache cartridges, a ten-slot history rack, and eight Top Shelf mounts complete the return path.`,
     body: `<path class="iso-halo" d="${k.haloOf(base, -18, 10, P)}"/><g id="machine-parts">${scene}</g>` });
   return { svg, P, partCount: items.length };
 }

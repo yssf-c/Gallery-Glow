@@ -47,7 +47,9 @@ final class PurchaseManager {
 
     @ObservationIgnored private let store: any LifetimeStore
     @ObservationIgnored private var updatesTask: Task<Void, Never>?
-    @ObservationIgnored private var entitlementRevision = 0
+    /// Numbers each ownership check, so an older answer never replaces a newer one.
+    @ObservationIgnored private var lastCheck = 0
+    @ObservationIgnored private var lastAppliedCheck = 0
 
     init(store: (any LifetimeStore)? = nil) {
         let store = store ?? StoreKitLifetimeStore()
@@ -71,11 +73,15 @@ final class PurchaseManager {
     }
 
     func refreshEntitlement() async {
-        entitlementRevision += 1
-        let revision = entitlementRevision
-        let result = await store.entitlement()
-        guard revision == entitlementRevision else { return }
-        apply(result)
+        lastCheck += 1
+        let check = lastCheck
+        // Callers are view tasks. Cancelling one must not cut verification short,
+        // because a truncated check looks the same as "not purchased".
+        let result = await Task { [store] in await store.entitlement() }.value
+        // The store screen starts its own check. An earlier one that finishes
+        // first still counts, or an owner would wait for both.
+        guard check > lastAppliedCheck else { return }
+        apply(result, from: check)
     }
 
     func loadOffer() async {
@@ -140,8 +146,9 @@ final class PurchaseManager {
         }
     }
 
-    private func apply(_ value: GalleryEntitlement) {
-        entitlementRevision += 1
+    /// Purchases and App Store updates outrank every check already under way.
+    private func apply(_ value: GalleryEntitlement, from check: Int? = nil) {
+        lastAppliedCheck = check ?? lastCheck
         entitlement = value
         if value == .unlocked {
             isPending = false

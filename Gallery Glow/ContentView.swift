@@ -70,6 +70,7 @@ struct ContentView: View {
             }
         }
         .foregroundStyle(GalleryTheme.ink)
+        .environment(\.prefetchesArtwork, session.purchases.isUnlocked)
         .onOpenURL { session.open($0) }
         .onChange(of: session.selection != nil) { _, _ in updateIdleTimer() }
         .onChange(of: scenePhase) { _, _ in updateIdleTimer() }
@@ -139,7 +140,7 @@ struct ContentView: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Text("A space for art.\nA moment for you.")
                         .font(GalleryTheme.display(29)).lineSpacing(-2)
-                    Text("9 artists  ·  5 ambient scenes")
+                    Text("\(data.artists.count) artists  ·  \(GradientPalette.allCases.count) ambient scenes")
                         .font(.system(size: 18)).foregroundStyle(GalleryTheme.secondary)
                 }
                 .padding(.bottom, 20)
@@ -205,13 +206,15 @@ struct PaintingOfTheDaySection: View {
             }
             .frame(height: 520)
             .foregroundStyle(GalleryTheme.ink)
+            // Today's work is free for everyone, so it is always worth preparing.
+            .background { FullScreenPrefetch(painting: painting).environment(\.prefetchesArtwork, true) }
         }
         .buttonStyle(GalleryArtworkButtonStyle())
         .focused($isFocused)
         .defaultFocus($isFocused, true)
         .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: isFocused)
         .accessibilityIdentifier("painting-of-the-day")
-        .accessibilityLabel("\(painting.title), \(painting.artistName), \(painting.year), Painting of the Day")
+        .accessibilityLabel("\(painting.title), \(painting.artistName), \(String(painting.year)), Painting of the Day")
         .accessibilityValue("Free today")
         .accessibilityHint("Open today's artwork full screen for free")
         .padding(.horizontal, 64)
@@ -268,7 +271,7 @@ struct DirectorsCutSection: View {
                     Button { onSelect(painting) } label: { DirectorsCutCard(painting: painting) }
                         .buttonStyle(GalleryButtonStyle(card: true))
                         .accessibilityIdentifier("directors-cut-\(painting.id)")
-                        .accessibilityLabel("\(painting.title), \(painting.artistName), \(painting.year)")
+                        .accessibilityLabel("\(painting.title), \(painting.artistName), \(String(painting.year))")
                 }
             }
             .padding(.horizontal, 64)
@@ -281,7 +284,8 @@ struct DirectorsCutCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
             GalleryFrame(inset: 13) {
-                PaintingImage(painting.imageName, contentMode: .fit)
+                PaintingImage(painting.imageName, contentMode: .fit,
+                              targetSize: ImageRequest.cardSize, decodeMode: .fill)
                     .frame(height: 210)
             }
             HStack(alignment: .top, spacing: 12) {
@@ -297,7 +301,7 @@ struct DirectorsCutCard: View {
         .padding(20)
         .padding(.bottom, 5)
         .foregroundStyle(GalleryTheme.ink)
-        .background(GalleryTheme.surface, in: RoundedRectangle(cornerRadius: 34, style: .continuous))
+        .background { FullScreenPrefetch(painting: painting) }
     }
 }
 
@@ -325,7 +329,7 @@ struct ArtistCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 21) {
             if let painting = artist.paintings.first {
-                PaintingImage(painting.imageName)
+                PaintingImage(painting.imageName, targetSize: ImageRequest.cardSize)
                     .frame(height: 260)
                     .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
                     .overlay(RoundedRectangle(cornerRadius: 26).strokeBorder(GalleryTheme.ink.opacity(0.1), lineWidth: 1))
@@ -342,7 +346,6 @@ struct ArtistCard: View {
         }
         .padding(17).padding(.bottom, 7)
         .foregroundStyle(GalleryTheme.ink)
-        .background(GalleryTheme.surface, in: RoundedRectangle(cornerRadius: 34, style: .continuous))
     }
 }
 
@@ -366,14 +369,34 @@ struct GradientsSection: View {
 
 struct GradientCard: View {
     let palette: GradientPalette
+
+    /// Opacity from centre to edge of a Gaussian-blurred ellipse, fitted to
+    /// 180×130 at radius 45 and 160×140 at radius 40. A plain gradient matches
+    /// the blur to about 1% without two live blur passes per card while scrolling.
+    private static let upperGlow = [0.7515, 0.7333, 0.6802, 0.5974, 0.4939, 0.3818, 0.2741,
+                                    0.1817, 0.1107, 0.0617, 0.0314, 0.0146, 0]
+    private static let lowerGlow = [0.8240, 0.8055, 0.7508, 0.6637, 0.5522, 0.4287, 0.3080,
+                                    0.2031, 0.1223, 0.0668, 0.0330, 0.0147, 0]
+    private static func glow(_ color: Color, _ opacities: [Double]) -> EllipticalGradient {
+        EllipticalGradient(stops: opacities.enumerated().map { index, opacity in
+            Gradient.Stop(color: color.opacity(opacity),
+                          location: CGFloat(index) / CGFloat(opacities.count - 1))
+        })
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 21) {
-            ZStack {
-                LinearGradient(colors: palette.previewColors, startPoint: .topLeading, endPoint: .bottomTrailing)
-                Ellipse().fill(palette.previewColors[1]).frame(width: 180, height: 130).blur(radius: 45).offset(x: 70, y: -40)
-                Ellipse().fill(palette.previewColors[2]).frame(width: 160, height: 140).blur(radius: 40).offset(x: -80, y: 50)
-            }
-            .frame(height: 250)
+            LinearGradient(colors: palette.previewColors, startPoint: .topLeading, endPoint: .bottomTrailing)
+                .frame(height: 250)
+                // Overlays, because the glows are wider than a narrow card.
+                .overlay {
+                    Self.glow(palette.previewColors[1], Self.upperGlow)
+                        .frame(width: 394.6, height: 333.8).offset(x: 70, y: -40)
+                }
+                .overlay {
+                    Self.glow(palette.previewColors[2], Self.lowerGlow)
+                        .frame(width: 350.7, height: 324.6).offset(x: -80, y: 50)
+                }
             .clipShape(RoundedRectangle(cornerRadius: 26, style: .continuous))
             HStack(alignment: .center) {
                 VStack(alignment: .leading, spacing: 7) {
@@ -387,7 +410,6 @@ struct GradientCard: View {
         }
         .padding(17).padding(.bottom, 7)
         .foregroundStyle(GalleryTheme.ink)
-        .background(GalleryTheme.surface, in: RoundedRectangle(cornerRadius: 34, style: .continuous))
     }
 }
 

@@ -9,7 +9,8 @@ test('daily selection follows the ordinal, including leap day and year reset', (
   assert.equal(dayOrdinal(new Date(2024, 11, 31)), 366);
   assert.equal(dayOrdinal(new Date(2025, 0, 1)), 1);
   assert.equal(dailyPainting(catalog, 1), catalog.paintings.filter(p => p.directorsCut)[0]);
-  assert.equal(dailyPainting(catalog, 10), dailyPainting(catalog, 1));
+  const works = catalog.paintings.filter(p => p.directorsCut).length;
+  assert.equal(dailyPainting(catalog, works + 1), dailyPainting(catalog, 1));
 });
 
 test('locked selections wait, do not enter recents, and resume on unlock', () => {

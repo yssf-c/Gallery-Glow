@@ -31,9 +31,9 @@ struct ScreensaverView: View {
     init(painting: Painting, loader: PaintingImageLoader = .shared) {
         self.painting = painting
         self.loader = loader
-        // Metadata-only read — resolving this up front means shouldFillScreen is
+        // Resolving this up front means shouldFillScreen is
         // correct on first render instead of flipping (and re-decoding) onAppear
-        self.imageAspectRatio = painting.forceFullScreen ? 16.0 / 9.0 : (getImageAspectRatio(for: painting.imageName) ?? 1.0)
+        self.imageAspectRatio = painting.forceFullScreen ? 16.0 / 9.0 : (painting.aspectRatio.map { CGFloat($0) } ?? getImageAspectRatio(for: painting.imageName) ?? 1.0)
     }
 
     // TV screen aspect ratio is 16:9 = 1.777...
@@ -199,6 +199,14 @@ struct ScreensaverView: View {
         }
         .onChange(of: imageFailed) { _, failed in
             hasRemoteFocus = scenePhase == .active && !failed
+        }
+        .task(id: scenePhase == .active && !imageFailed) {
+            guard scenePhase == .active, !imageFailed else { return }
+            // See GradientScreensaverView. The location alert keeps its focus.
+            for _ in 0..<15 {
+                if !hasRemoteFocus && !askingForLocation { hasRemoteFocus = true }
+                do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
+            }
         }
         .onMoveCommand(perform: remote)
         .onPlayPauseCommand {

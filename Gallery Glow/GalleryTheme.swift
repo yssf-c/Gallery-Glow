@@ -69,14 +69,17 @@ struct GalleryFrame<Content: View>: View {
         content
             .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
             .padding(inset)
-            .background(GalleryTheme.mat)
-            .clipShape(RoundedRectangle(cornerRadius: 24, style: .continuous))
+            .background(GalleryTheme.mat, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 24).strokeBorder(.black.opacity(0.16), lineWidth: 1))
             .padding(9)
-            .background(LinearGradient(colors: [Color(white: 0.25), Color(white: 0.075), Color(white: 0.18)], startPoint: .topLeading, endPoint: .bottomTrailing))
-            .clipShape(RoundedRectangle(cornerRadius: 32, style: .continuous))
+            // The shadow belongs to the opaque frame shape, so the GPU never has
+            // to flatten the artwork to find its silhouette.
+            .background(
+                LinearGradient(colors: [Color(white: 0.25), Color(white: 0.075), Color(white: 0.18)],
+                               startPoint: .topLeading, endPoint: .bottomTrailing)
+                    .shadow(.drop(color: .black.opacity(0.16), radius: 16, x: 0, y: 13)),
+                in: RoundedRectangle(cornerRadius: 32, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 32).strokeBorder(.white.opacity(0.18), lineWidth: 1))
-            .shadow(color: .black.opacity(0.16), radius: 16, x: 0, y: 13)
     }
 }
 
@@ -97,7 +100,7 @@ struct FramedPainting: View {
     var isFocused = false
     var body: some View {
         GeometryReader { geometry in
-            let ratio = getImageAspectRatio(for: painting.imageName) ?? 1.6
+            let ratio = painting.aspectRatio.map { CGFloat($0) } ?? getImageAspectRatio(for: painting.imageName) ?? 1.6
             let mount = (inset + 9) * 2
             let imageWidth = max(1, min(geometry.size.width - mount, (geometry.size.height - mount) * ratio))
             GalleryFrame(inset: inset) {
@@ -143,14 +146,16 @@ struct GalleryButtonStyle: ButtonStyle {
                 .foregroundStyle(prominent ? GalleryTheme.onAccent : GalleryTheme.ink)
                 .padding(.horizontal, card ? 0 : 26)
                 .padding(.vertical, card ? 0 : 19)
-                .background(prominent ? GalleryTheme.accent : (card ? Color.clear : GalleryTheme.surface))
-                .clipShape(RoundedRectangle(cornerRadius: card ? 34 : 30, style: .continuous))
+                // The shadow belongs to the opaque surface, so moving focus never
+                // flattens a whole card to find its silhouette.
+                .background((prominent ? GalleryTheme.accent : GalleryTheme.surface)
+                                .shadow(.drop(color: .black.opacity(isFocused ? 0.12 : 0), radius: 18, y: 8)),
+                            in: RoundedRectangle(cornerRadius: card ? 34 : 30, style: .continuous))
                 .overlay {
                     RoundedRectangle(cornerRadius: card ? 40 : 36, style: .continuous)
                         .strokeBorder(isFocused ? GalleryTheme.ink : Color.clear, lineWidth: 3)
                         .padding(-7)
                 }
-                .shadow(color: .black.opacity(isFocused ? 0.12 : 0), radius: 18, y: 8)
                 .scaleEffect(configuration.isPressed ? 0.99 : (isFocused ? 1.018 : 1))
                 .opacity(isEnabled ? 1 : 0.55)
                 .animation(reduceMotion ? nil : .easeOut(duration: 0.18), value: isFocused)

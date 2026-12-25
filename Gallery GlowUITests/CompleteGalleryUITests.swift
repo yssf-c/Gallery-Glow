@@ -74,9 +74,21 @@ final class CompleteGalleryUITests: XCTestCase {
             ("Nighthawks", "Hopper/Nighthawks", "Edward Hopper"),
             ("The Birth of Venus", "Botticelli/Birth_of_Venus", "Sandro Botticelli"),
             ("Stacks of Wheat (End of Summer)", "Monet/Stacks_of_Wheat_End_of_Summer", "Claude Monet"),
+            ("Cliffs at Pourville", "Monet/Cliffs_at_Pourville", "Claude Monet"),
             ("Heart of the Andes", "Church/Heart_of_the_Andes", "Frederic Edwin Church"),
             ("Washington Crossing the Delaware", "Leutze/Washington_Crossing_the_Delaware", "Emanuel Leutze"),
-            ("A Brazilian Landscape", "Post/A_Brazilian_Landscape", "Frans Post")
+            ("A Brazilian Landscape", "Post/A_Brazilian_Landscape", "Frans Post"),
+            ("Winter Landscape with Ice Skaters", "Avercamp/Winter_Landscape_with_Ice_Skaters", "Hendrick Avercamp"),
+            ("Fine Wind, Clear Weather", "Hokusai/Fine_Wind_Clear_Weather", "Katsushika Hokusai"),
+            ("Among the Sierra Nevada, California", "Bierstadt/Among_the_Sierra_Nevada", "Albert Bierstadt"),
+            ("The Harbor at Lorient", "Morisot/The_Harbor_at_Lorient", "Berthe Morisot"),
+            ("Eight Views of Kanazawa at Night", "Hiroshige/Eight_Views_of_Kanazawa_at_Night", "Utagawa Hiroshige"),
+            ("Breezing Up", "Homer/Breezing_Up", "Winslow Homer"),
+            ("Wivenhoe Park, Essex", "Constable/Wivenhoe_Park", "John Constable"),
+            ("Autumn – On the Hudson River", "Cropsey/Autumn_On_the_Hudson_River", "Jasper Francis Cropsey"),
+            ("The Beach at Villerville", "Boudin/The_Beach_at_Villerville", "Eugène Boudin"),
+            ("Landscape with Herdsmen", "Cuyp/Landscape_with_Herdsmen", "Aelbert Cuyp"),
+            ("Becalmed off Halfway Rock", "Lane/Becalmed_off_Halfway_Rock", "Fitz Henry Lane")
         ]
         let (_, name, artist) = try XCTUnwrap(catalog.first { hero.label.hasPrefix($0.0 + ",") })
         for id in ["painting-of-the-day", "recent-painting/\(name)", "directors-cut-\(name)"] {
@@ -89,6 +101,7 @@ final class CompleteGalleryUITests: XCTestCase {
         focus("artist-\(artist)", in: app)
         XCUIRemote.shared.press(.select)
         XCTAssertTrue(app.buttons["artist-painting-\(name)"].waitForExistence(timeout: 5))
+        focus("artist-painting-\(name)", in: app)
         XCUIRemote.shared.press(.select)
         image(app, name)
         XCTAssertFalse(app.staticTexts["paywall-title"].exists)
@@ -154,9 +167,21 @@ final class CompleteGalleryUITests: XCTestCase {
             ("Edward Hopper", "Hopper/Nighthawks"),
             ("Sandro Botticelli", "Botticelli/Birth_of_Venus"),
             ("Claude Monet", "Monet/Stacks_of_Wheat_End_of_Summer"),
+            ("Claude Monet", "Monet/Cliffs_at_Pourville"),
             ("Frederic Edwin Church", "Church/Heart_of_the_Andes"),
             ("Emanuel Leutze", "Leutze/Washington_Crossing_the_Delaware"),
-            ("Frans Post", "Post/A_Brazilian_Landscape")
+            ("Frans Post", "Post/A_Brazilian_Landscape"),
+            ("Hendrick Avercamp", "Avercamp/Winter_Landscape_with_Ice_Skaters"),
+            ("Katsushika Hokusai", "Hokusai/Fine_Wind_Clear_Weather"),
+            ("Albert Bierstadt", "Bierstadt/Among_the_Sierra_Nevada"),
+            ("Berthe Morisot", "Morisot/The_Harbor_at_Lorient"),
+            ("Utagawa Hiroshige", "Hiroshige/Eight_Views_of_Kanazawa_at_Night"),
+            ("Winslow Homer", "Homer/Breezing_Up"),
+            ("John Constable", "Constable/Wivenhoe_Park"),
+            ("Jasper Francis Cropsey", "Cropsey/Autumn_On_the_Hudson_River"),
+            ("Eugène Boudin", "Boudin/The_Beach_at_Villerville"),
+            ("Aelbert Cuyp", "Cuyp/Landscape_with_Herdsmen"),
+            ("Fitz Henry Lane", "Lane/Becalmed_off_Halfway_Rock")
         ]
         for (_, name) in catalog {
             focus("directors-cut-\(name)", in: app)
@@ -172,6 +197,7 @@ final class CompleteGalleryUITests: XCTestCase {
             XCUIRemote.shared.press(.select)
             XCTAssertTrue(app.buttons["artist-painting-\(name)"].waitForExistence(timeout: 5))
             capture(app, "Artist - \(artist)")
+            focus("artist-painting-\(name)", in: app)
             XCUIRemote.shared.press(.select)
             image(app, name)
             XCUIRemote.shared.press(.menu)
@@ -199,9 +225,21 @@ final class CompleteGalleryUITests: XCTestCase {
             ("Hopper/Nighthawks", "Nighthawks"),
             ("Botticelli/Birth_of_Venus", "The Birth of Venus"),
             ("Monet/Stacks_of_Wheat_End_of_Summer", "Stacks of Wheat (End of Summer)"),
+            ("Monet/Cliffs_at_Pourville", "Cliffs at Pourville"),
             ("Church/Heart_of_the_Andes", "Heart of the Andes"),
             ("Leutze/Washington_Crossing_the_Delaware", "Washington Crossing the Delaware"),
-            ("Post/A_Brazilian_Landscape", "A Brazilian Landscape")
+            ("Post/A_Brazilian_Landscape", "A Brazilian Landscape"),
+            ("Avercamp/Winter_Landscape_with_Ice_Skaters", "Winter Landscape with Ice Skaters"),
+            ("Hokusai/Fine_Wind_Clear_Weather", "Fine Wind, Clear Weather"),
+            ("Bierstadt/Among_the_Sierra_Nevada", "Among the Sierra Nevada, California"),
+            ("Morisot/The_Harbor_at_Lorient", "The Harbor at Lorient"),
+            ("Hiroshige/Eight_Views_of_Kanazawa_at_Night", "Eight Views of Kanazawa at Night"),
+            ("Homer/Breezing_Up", "Breezing Up"),
+            ("Constable/Wivenhoe_Park", "Wivenhoe Park, Essex"),
+            ("Cropsey/Autumn_On_the_Hudson_River", "Autumn – On the Hudson River"),
+            ("Boudin/The_Beach_at_Villerville", "The Beach at Villerville"),
+            ("Cuyp/Landscape_with_Herdsmen", "Landscape with Herdsmen"),
+            ("Lane/Becalmed_off_Halfway_Rock", "Becalmed off Halfway Rock")
         ]
         for (name, title) in paintings {
             app.open(URL(string: "galleryglow://painting/\(name)")!)

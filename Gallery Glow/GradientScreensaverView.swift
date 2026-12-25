@@ -46,16 +46,14 @@ struct GradientScreensaverView: View {
         TimelineView(.animation(minimumInterval: 1.0/30.0, paused: !shouldAnimate)) { timeline in
             let date = pausedAt ?? timeline.date
             let time = date.timeIntervalSince(startDate)
-            let base = baseColors(at: date)
 
             MeshGradient(
                 width: 4,
                 height: 4,
                 points: meshPoints(time: time),
-                colors: meshColors(from: base),
+                resolvedColors: meshColors(at: date, hueDegrees: 6 * sin(time * 0.15)),
                 smoothsColors: true
             )
-            .hueRotation(.degrees(6 * sin(time * 0.15)))
             .ignoresSafeArea()
         }
         .background(Color.black)
@@ -106,6 +104,15 @@ struct GradientScreensaverView: View {
         .focusEffectDisabled()
         .onChange(of: scenePhase, initial: true) { _, phase in
             hasRemoteFocus = phase == .active
+        }
+        .task(id: scenePhase == .active) {
+            guard scenePhase == .active else { return }
+            // When a link launches the app, the home page can still claim its
+            // own initial focus after this view appears.
+            for _ in 0..<15 {
+                if !hasRemoteFocus { hasRemoteFocus = true }
+                do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
+            }
         }
         .onPlayPauseCommand {
             guard !reduceMotion else { return }
@@ -160,15 +167,24 @@ struct GradientScreensaverView: View {
 
     /// Tile the 4 palette colors diagonally across the 4×4 grid so every color
     /// appears and they flow in smooth diagonal bands.
-    private func meshColors(from base: [Color]) -> [Color] {
-        var out: [Color] = []
-        out.reserveCapacity(16)
-        for row in 0..<4 {
-            for col in 0..<4 {
-                out.append(base[(row + col) % base.count])
-            }
+    ///
+    /// The slow hue drift is applied to these 4 colors rather than as a
+    /// `.hueRotation` filter over the finished frame. Hue rotation is a linear
+    /// matrix and the mesh is a weighted sum of its control colors, so rotating
+    /// before blending gives the same picture without a second full-screen pass
+    /// 30 times a second.
+    private func meshColors(at date: Date, hueDegrees: Double) -> [Color.Resolved] {
+        var components = interpolatedColors(at: date)
+        if components.count < 4 { components = palette.colors.map(colorToSIMD) }
+        let rotation = HueRotation(degrees: hueDegrees)
+        let base = components.map { hsba in
+            let rgb = rotation.apply(to: hsbToRGB(hsba))
+            // Values slightly outside 0...1 are intentional. Clamping before
+            // the mesh blends them would change the result.
+            return Color.Resolved(colorSpace: .sRGB, red: Float(rgb.x), green: Float(rgb.y),
+                                  blue: Float(rgb.z), opacity: Float(hsba.w))
         }
-        return out
+        return (0..<16).map { base[($0 / 4 + $0 % 4) % base.count] }
     }
 
     // MARK: - Color interpolation
@@ -184,13 +200,6 @@ struct GradientScreensaverView: View {
         return linear < 0.5
             ? 2 * linear * linear
             : 1 - pow(-2 * linear + 2, 2) / 2
-    }
-
-    /// The 4 base colors for the current frame, ready to feed the mesh.
-    private func baseColors(at date: Date) -> [Color] {
-        let components = interpolatedColors(at: date)
-        guard components.count >= 4 else { return palette.colors }
-        return components.map { hsbToColor($0) }
     }
 
     private func interpolatedColors(at date: Date) -> [SIMD4<Double>] {
@@ -275,9 +284,38 @@ struct GradientScreensaverView: View {
         UIColor(color).getHue(&h, saturation: &s, brightness: &b, alpha: &a)
         return SIMD4<Double>(Double(h), Double(s), Double(b), Double(a))
     }
+}
 
-    private func hsbToColor(_ v: SIMD4<Double>) -> Color {
-        Color(hue: v.x, saturation: v.y, brightness: v.z, opacity: v.w)
+// MARK: - Color math
+
+nonisolated func hsbToRGB(_ hsba: SIMD4<Double>) -> SIMD3<Double> {
+    func channel(_ offset: Double) -> Double {
+        let k = (offset + hsba.x * 6).truncatingRemainder(dividingBy: 6)
+        return hsba.z * (1 - hsba.y * max(0, min(k, 4 - k, 1)))
+    }
+    return SIMD3(channel(5), channel(3), channel(1))
+}
+
+/// The luminance-preserving matrix behind SwiftUI's `hueRotation(_:)`.
+nonisolated struct HueRotation {
+    private let red, green, blue: SIMD3<Double>
+
+    init(degrees: Double) {
+        let radians = degrees * .pi / 180
+        let c = cos(radians), s = sin(radians)
+        red = SIMD3(0.2126 + 0.7873 * c - 0.2126 * s,
+                    0.7152 - 0.7152 * c - 0.7152 * s,
+                    0.0722 - 0.0722 * c + 0.9278 * s)
+        green = SIMD3(0.2126 - 0.2126 * c + 0.1430 * s,
+                      0.7152 + 0.2848 * c + 0.1400 * s,
+                      0.0722 - 0.0722 * c - 0.2830 * s)
+        blue = SIMD3(0.2126 - 0.2126 * c - 0.7873 * s,
+                     0.7152 - 0.7152 * c + 0.7152 * s,
+                     0.0722 + 0.9278 * c + 0.0722 * s)
+    }
+
+    func apply(to rgb: SIMD3<Double>) -> SIMD3<Double> {
+        SIMD3((red * rgb).sum(), (green * rgb).sum(), (blue * rgb).sum())
     }
 }
 

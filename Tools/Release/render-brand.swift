@@ -101,7 +101,7 @@ for (stack, w, h, suffix) in [("App Icon",400,240,"@1x"), ("App Icon",800,480,"@
     }
 }
 try save(icon(1280,768), previews.appendingPathComponent("app-icon.png"))
-try save(icon(1024,1024), assets.appendingPathComponent("GalleryBrandIcon.imageset/gallery-brand-icon.png"))
+try save(icon(144,144), assets.appendingPathComponent("GalleryBrandIcon.imageset/gallery-brand-icon.png"))
 try save(icon(180,180), root.appendingPathComponent("docs/apple-touch-icon.png"))
 
 func text(_ value: String, _ r: CGRect, size: CGFloat, serif: Bool = false, color: NSColor = ink) {
