@@ -24,8 +24,6 @@ jobs:
           node-version: '22'
       - name: Validate GitHub Actions workflows
         run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 -color
-      - name: Approval policy regression tests
-        run: node --test .github/scripts/owner-approval.test.cjs
       - name: Interactive diagram regression tests
         run: node --test Tools/Anatomy/model.test.mjs
       - name: Validate website links and app assets

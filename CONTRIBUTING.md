@@ -3,25 +3,21 @@
 Start a branch and open a pull request against `main`. Direct pushes, force
 pushes, and deleting `main` are disabled, including for administrators.
 
-Every PR must pass **Repository checks**, **tvOS tests**, and
-**Owner approval**. PRs by `yssf-c` automatically satisfy the approval check.
-Other authors need an approval from `yssf-c` on the current head commit; pushing
-another commit, dismissing the approval, or requesting changes invalidates it.
-Comments by themselves do not invalidate a review. Resolve review conversations
-before merging and keep the branch up to date with `main`.
+Every PR must pass **Repository checks** and **tvOS tests**, resolve its review
+conversations, and be up to date with `main`. This includes PRs by `yssf-c`.
 
-The approval workflow executes only trusted default-branch code and reads review
-state from GitHub. A separate, unprivileged review event wakes it up. It also
-reconciles twice an hour and can be rerun with Actions → Owner approval policy →
-Run workflow. It never checks out a contributor's code with a write token.
-CODEOWNERS requests Youssef's review but is not used as a native required review,
-which would also require a second person to approve his own PRs.
+`yssf-c` can merge without an approval. Everyone else needs an approval from
+`yssf-c`, and pushing another commit dismisses it.
+
+GitHub enforces this with two rulesets on `main`. `.github/main-ruleset.json` has no
+exceptions. `.github/owner-approval-ruleset.json` requires a review from the code
+owner in `.github/CODEOWNERS` and exempts repository admins. `yssf-c` is the only
+admin. The JSON files are copies; editing them does not change the rules on GitHub.
 
 ## Local validation
 
 ```sh
 python3 Tools/Release/validate.py
-node --test .github/scripts/owner-approval.test.cjs
 node --test Tools/Anatomy/model.test.mjs
 xcodebuild test -project 'Gallery Glow.xcodeproj' -scheme 'Gallery Glow' \
   -destination 'platform=tvOS Simulator,name=Apple TV 4K (3rd generation)' \
