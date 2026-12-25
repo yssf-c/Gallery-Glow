@@ -1,5 +1,5 @@
 {
-  "name": "main \u2014 PRs, CI, and owner approval",
+  "name": "main: PRs and CI",
   "target": "branch",
   "enforcement": "active",
   "bypass_actors": [],
@@ -30,7 +30,8 @@
           "squash",
           "merge",
           "rebase"
-        ]
+        ],
+        "require_extra_approval_for_unattributed_changes": true
       }
     },
     {
@@ -45,10 +46,6 @@
           },
           {
             "context": "tvOS tests",
-            "integration_id": 15368
-          },
-          {
-            "context": "Owner approval",
             "integration_id": 15368
           }
         ]
