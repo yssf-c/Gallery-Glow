@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      full_ui:
+        description: Run CompleteGalleryUITests in addition to the standard CI suite
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -77,4 +82,44 @@ jobs:
           path: |
             artifacts/tests.xcresult
             tests.log
+          retention-days: 14
+  complete-ui:
+    name: Complete gallery UI tests
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.full_ui == true }}
+    runs-on: macos-26
+    timeout-minutes: 45
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
+      TVOS_RUNTIME: tvOS-26-2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Ensure the Metal compiler is available
+        run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
+      - name: Select installed tvOS simulator
+        run: python3 Tools/Release/select_simulator.py >> "$GITHUB_ENV"
+      - name: Start the simulator UI for remote focus and accessibility
+        run: |
+          xcrun simctl bootstatus "$TVOS_SIMULATOR_ID" -b
+          open -a Simulator --args -CurrentDeviceUDID "$TVOS_SIMULATOR_ID"
+          osascript -e 'tell application "Simulator" to activate'
+      - name: Complete gallery UI tests
+        run: |
+          set -o pipefail
+          xcodebuild test -project 'Gallery Glow.xcodeproj' -scheme 'Gallery Glow' \
+            -destination "platform=tvOS Simulator,id=$TVOS_SIMULATOR_ID" \
+            -parallel-testing-enabled NO \
+            -only-testing:'Gallery GlowUITests/CompleteGalleryUITests' \
+            -test-timeouts-enabled YES -maximum-test-execution-time-allowance 600 \
+            -resultBundlePath artifacts/complete-ui.xcresult \
+            CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- | tee complete-ui.log
+      - name: Upload complete UI results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: complete-ui-results
+          path: |
+            artifacts/complete-ui.xcresult
+            complete-ui.log
           retention-days: 14
