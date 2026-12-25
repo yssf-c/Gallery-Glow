@@ -1,4 +1,4 @@
-import { readFileSync, readdirSync, mkdirSync } from 'node:fs';
+import { existsSync, readFileSync, mkdirSync } from 'node:fs';
 import { resolve, join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
@@ -23,23 +23,23 @@ export function readCatalog({ images = false } = {}) {
   const limits = {
     recents: number(source('Gallery Glow/RecentlyUsedManager.swift'), /maxRecentItems = (\d+)/, 'recents'),
     shelfRecents: number(source('Gallery Shelf/ContentProvider.swift'), /recentItems.prefix\((\d+)\)/, 'shelf recents'),
-    decodes: number(loader, /maxConcurrentOperationCount = (\d+)/, 'decodes'),
+    // Thumbnails and full-screen paintings decode on separate queues.
+    decodes: number(loader, /thumbnailQueue.maxConcurrentOperationCount = (\d+)/, 'thumbnail decodes')
+      + number(loader, /fullScreenQueue.maxConcurrentOperationCount = (\d+)/, 'full-screen decodes'),
     cacheMiB: number(loader, /images.totalCostLimit = (\d+) \* 1024 \* 1024/, 'image cache'),
     fullScreenMiB: number(loader, /fullScreen.totalCostLimit = (\d+) \* 1024 \* 1024/, 'full-screen cache'),
     previewMiB: number(loader, /previews.totalCostLimit = (\d+) \* 1024 \* 1024/, 'preview cache'),
-    transitionSeconds: number(gradients, /transitionDuration: Double = ([\d.]+)/, 'transition'),
-    colorIntervalSeconds: number(gradients, /colorChangeInterval: Double = ([\d.]+)/, 'interval'),
+    transitionSeconds: number(gradients, /transitionDuration(?:: Double)? = ([\d.]+)/, 'transition'),
+    colorIntervalSeconds: number(gradients, /(?:holdDuration|colorChangeInterval)(?:: Double)? = ([\d.]+)/, 'interval'),
   };
   if (images) {
     const output = join(root, 'artifacts/anatomy/thumbs');
     mkdirSync(output, { recursive: true });
     paintings.forEach((painting, i) => {
-      const folder = join(root, 'Gallery Glow/Assets.xcassets', painting.imageName + '.imageset');
-      const assets = JSON.parse(readFileSync(join(folder, 'Contents.json'), 'utf8'));
-      const filename = assets.images.find(image => image.filename)?.filename;
-      if (!filename || !readdirSync(folder).includes(filename)) throw new Error(`Missing artwork: ${painting.imageName}`);
+      const artwork = join(root, 'Gallery Glow/Artworks', painting.imageName.replaceAll('/', '_') + '.jpg');
+      if (!existsSync(artwork)) throw new Error(`Missing artwork: ${painting.imageName}`);
       const target = join(output, `${i}.jpg`);
-      execFileSync('sips', ['-s', 'format', 'jpeg', '-s', 'formatOptions', '55', '-Z', '320', join(folder, filename), '--out', target], { stdio: 'pipe' });
+      execFileSync('sips', ['-s', 'format', 'jpeg', '-s', 'formatOptions', '55', '-Z', '320', artwork, '--out', target], { stdio: 'pipe' });
       painting.image = 'data:image/jpeg;base64,' + readFileSync(target).toString('base64');
     });
   }

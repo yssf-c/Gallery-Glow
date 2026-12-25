@@ -51,8 +51,8 @@ for path in (ROOT / 'Gallery Glow/Assets.xcassets').rglob('Contents.json'):
         if filename and not (path.parent / filename).exists():
             errors.append(f'Missing asset: {path.parent / filename}')
 
-# Every painting ships as a 4K master plus card and hero sizes. A missing or
-# undersized variant would silently fall back to decoding the master.
+# Every painting ships as a 4K master plus card and hero sizes in Artworks. A
+# missing or undersized variant would silently fall back to decoding the master.
 def jpeg_info(path):
     data = path.read_bytes()
     index = 2
@@ -64,19 +64,20 @@ def jpeg_info(path):
         index += 2 + length
     raise ValueError(f'Not a JPEG: {path}')
 
-assets = ROOT / 'Gallery Glow/Assets.xcassets'
+artworks = ROOT / 'Gallery Glow/Artworks'
 catalog = (ROOT / 'Gallery Glow/PaintingData.swift').read_text()
 paintings = re.findall(r'imageName: "([^"]+)", description: "[^"]+", aspectRatio: (\d+)\.0 / (\d+)\.0', catalog)
 if not paintings or len(paintings) != catalog.count('Painting(title:'):
     errors.append('Every Painting needs an aspectRatio written as width.0 / height.0')
 for name, width, height in paintings:
     sizes = {}
+    resource = name.replace('/', '_')
     for suffix in ['', '-card', '-hero']:
-        found = list((assets / f'{name}{suffix}.imageset').glob('*.jpg'))
-        if len(found) != 1:
-            errors.append(f'{name}{suffix}: expected one JPEG; run Tools/Art/prepare.py')
+        path = artworks / f'{resource}{suffix}.jpg'
+        if not path.exists():
+            errors.append(f'{name}{suffix}: missing {path.name}; run Tools/Art/prepare.py')
             continue
-        *sizes[suffix], progressive = jpeg_info(found[0])
+        *sizes[suffix], progressive = jpeg_info(path)
         if progressive:
             errors.append(f'{name}{suffix}: progressive JPEGs decode slowly; use baseline')
     if '' in sizes and sizes[''] != [int(width), int(height)]:
@@ -86,7 +87,7 @@ for name, width, height in paintings:
     if '-hero' in sizes and (sizes['-hero'][0] < 1920 or sizes['-hero'][1] < 1088):
         errors.append(f'{name}: hero is too small')
     for prefix in ['', 'featured_']:
-        if not (ROOT / 'Gallery Shelf/TopShelfImages' / f'{prefix}{name.replace("/", "_")}.jpg').exists():
+        if not (ROOT / 'Gallery Shelf/TopShelfImages' / f'{prefix}{resource}.jpg').exists():
             errors.append(f'{name}: missing {prefix or "standard "}Top Shelf card')
 
 # Profiles for forthcoming artwork may be present before the catalog changes.
@@ -102,6 +103,12 @@ for recipe in recipes.values():
     mask = ROOT / 'Gallery Glow' / f"Flow{recipe['id']}.png"
     if not mask.exists() or mask.read_bytes()[16:24] != struct.pack('>II', 1800, 1020):
         errors.append(f'Missing or incorrectly sized motion mask: {mask.name}')
+
+# Every file here ships in the app, so nothing may be left over from a rename.
+expected = {f'{name.replace("/", "_")}{suffix}.jpg' for name, *_ in paintings for suffix in ['', '-card', '-hero']}
+for path in sorted(artworks.glob('*')):
+    if path.name not in expected and not path.name.startswith('.'):
+        errors.append(f'{path.name}: not used by any Painting')
 
 project = (ROOT / 'Gallery Glow.xcodeproj/project.pbxproj').read_text()
 versions = set(re.findall(r'CURRENT_PROJECT_VERSION = (\d+);', project))

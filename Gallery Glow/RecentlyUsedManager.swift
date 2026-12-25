@@ -13,7 +13,7 @@ import Observation
 /// This file is compiled into both the app and the Gallery Shelf extension targets,
 /// so both sides always share the same JSON schema.
 nonisolated struct RecentlyUsedItem: Codable, Equatable, Sendable {
-    enum ItemType: String, Codable, Sendable {
+    nonisolated enum ItemType: String, Codable, Sendable {
         case painting
         case gradient
     }
@@ -29,38 +29,76 @@ nonisolated struct RecentlyUsedItem: Codable, Equatable, Sendable {
     }
 }
 
+/// Reads and writes the App Group snapshot. `UserDefaults` is thread-safe, and in
+/// background mode `notify` only ever runs on the manager's serial queue.
+nonisolated private struct RecentItemsStorage: @unchecked Sendable {
+    let defaults: UserDefaults?
+    let notify: () -> Void
+
+    func save(_ items: [RecentlyUsedItem]) {
+        if let data = try? JSONEncoder().encode(items) {
+            defaults?.set(data, forKey: RecentlyUsedManager.recentlyUsedKey)
+        }
+        notify()
+    }
+
+    func clear() {
+        defaults?.removeObject(forKey: RecentlyUsedManager.recentlyUsedKey)
+        notify()
+    }
+}
+
 /// Manages recently used paintings and gradients with persistence via App Groups
 @MainActor @Observable
 final class RecentlyUsedManager {
-    static let shared = RecentlyUsedManager()
+    static let shared = RecentlyUsedManager(persistAsync: true)
 
     /// Key for storing recently used items
-    private let recentlyUsedKey = "recentlyUsedItems"
+    nonisolated fileprivate static let recentlyUsedKey = "recentlyUsedItems"
 
     /// Maximum number of recent items to keep
-    private let maxRecentItems = 10
+    nonisolated private static let maxRecentItems = 10
 
-    /// Cached UserDefaults instance for the App Group (initialized once)
-    @ObservationIgnored private let sharedDefaults: UserDefaults?
-    @ObservationIgnored private let notify: () -> Void
+    @ObservationIgnored private let storage: RecentItemsStorage
+    /// Serial, so writes land in order and never before the initial load.
+    /// Nil means every read and write happens synchronously.
+    @ObservationIgnored private let queue: DispatchQueue?
+    @ObservationIgnored private var isLoading: Bool
+    @ObservationIgnored private var clearedWhileLoading = false
     private(set) var items: [RecentlyUsedItem]
 
+    /// - Parameter persistAsync: Moves storage and Top Shelf notifications off the
+    ///   main thread. `items` starts empty and fills in once the load finishes.
     init(defaults: UserDefaults? = UserDefaults(suiteName: "group.com.galleryglow.shared"),
-         notify: @escaping () -> Void = { TVTopShelfContentProvider.topShelfContentDidChange() }) {
-        sharedDefaults = defaults
-        self.notify = notify
-        if let data = defaults?.data(forKey: "recentlyUsedItems"),
-           let saved = try? JSONDecoder().decode([RecentlyUsedItem].self, from: data) {
-            var seen = Set<String>()
-            items = Array(saved.sorted { $0.timestamp > $1.timestamp }.filter {
-                seen.insert("\($0.type.rawValue)/\($0.identifier)").inserted
-            }.prefix(10))
-        } else {
-            items = []
+         notify: @escaping () -> Void = RecentlyUsedManager.notifyTopShelf,
+         persistAsync: Bool = false) {
+        let storage = RecentItemsStorage(defaults: defaults, notify: notify)
+        let queue = persistAsync ? DispatchQueue(label: "com.galleryglow.recents", qos: .userInitiated) : nil
+        self.storage = storage
+        self.queue = queue
+        isLoading = persistAsync
+        items = persistAsync ? [] : RecentlyUsedManager.loadItems(from: defaults)
+
+        queue?.async { [weak self] in
+            let saved = RecentlyUsedManager.loadItems(from: storage.defaults)
+            Task { @MainActor [weak self] in self?.finishLoading(saved) }
         }
     }
 
     // MARK: - Public API
+
+    /// Reads the saved items, most recent first, without duplicates. The Top Shelf
+    /// extension calls this directly, so it needs neither the manager nor the main actor.
+    nonisolated static func loadItems(from defaults: UserDefaults?) -> [RecentlyUsedItem] {
+        guard let data = defaults?.data(forKey: recentlyUsedKey),
+              let saved = try? JSONDecoder().decode([RecentlyUsedItem].self, from: data) else { return [] }
+        return uniqueItems(saved.sorted { $0.timestamp > $1.timestamp })
+    }
+
+    /// Tells tvOS that the Top Shelf content changed
+    nonisolated static func notifyTopShelf() {
+        TVTopShelfContentProvider.topShelfContentDidChange()
+    }
 
     /// Add a painting to recently used
     func addPainting(_ painting: Painting) {
@@ -86,12 +124,9 @@ final class RecentlyUsedManager {
         addItem(item)
     }
 
-    /// Get all recently used items, sorted by most recent first
+    /// Reads the saved items again, sorted by most recent first
     func getRecentItems() -> [RecentlyUsedItem] {
-        // The extension can stay alive while the app writes a new snapshot.
-        guard let data = sharedDefaults?.data(forKey: recentlyUsedKey),
-              let saved = try? JSONDecoder().decode([RecentlyUsedItem].self, from: data) else { return [] }
-        return Array(saved.sorted { $0.timestamp > $1.timestamp }.prefix(maxRecentItems))
+        RecentlyUsedManager.loadItems(from: storage.defaults)
     }
 
     /// Get recently used paintings only
@@ -106,42 +141,54 @@ final class RecentlyUsedManager {
 
     /// Clear all recently used items
     func clearAll() {
-        guard !items.isEmpty else { return }
+        guard isLoading || !items.isEmpty else { return }
+        clearedWhileLoading = isLoading
         items = []
-        sharedDefaults?.removeObject(forKey: recentlyUsedKey)
-        notifyTopShelfUpdate()
+        persist { $0.clear() }
     }
 
     // MARK: - Private Helpers
 
-    private func addItem(_ item: RecentlyUsedItem) {
-        var items = self.items
+    /// Keeps the first occurrence of each item, up to the maximum count
+    nonisolated private static func uniqueItems(_ items: [RecentlyUsedItem]) -> [RecentlyUsedItem] {
+        var seen = Set<String>()
+        return Array(items.filter {
+            seen.insert("\($0.type.rawValue)/\($0.identifier)").inserted
+        }.prefix(maxRecentItems))
+    }
 
-        // Remove existing item with same identifier and type (to update timestamp)
-        items.removeAll { $0 == item }
-
-        // Add new item at the beginning
-        items.insert(item, at: 0)
-
-        // Trim to max count
-        if items.count > maxRecentItems {
-            items = Array(items.prefix(maxRecentItems))
+    private func finishLoading(_ saved: [RecentlyUsedItem]) {
+        isLoading = false
+        let saved = clearedWhileLoading ? [] : saved
+        guard !items.isEmpty else {
+            if !saved.isEmpty { items = saved }
+            return
         }
+        // Items opened during the load are newer than anything saved.
+        let merged = RecentlyUsedManager.uniqueItems(items + saved)
+        items = merged
+        persist { $0.save(merged) }
+    }
+
+    private func addItem(_ item: RecentlyUsedItem) {
+        // Reopening the latest item changes nothing that is shown or saved.
+        if let first = items.first, first == item,
+           first.title == item.title, first.subtitle == item.subtitle { return }
 
         // Publish immediately so the gallery reflects the selection on return.
-        self.items = items
-        saveItems(items)
+        let updated = RecentlyUsedManager.uniqueItems([item] + items)
+        items = updated
 
-        // Notify Top Shelf to update
-        notifyTopShelfUpdate()
+        // Saving now would drop the items still being read. `finishLoading` saves both.
+        guard !isLoading else { return }
+        persist { $0.save(updated) }
     }
 
-    private func saveItems(_ items: [RecentlyUsedItem]) {
-        guard let data = try? JSONEncoder().encode(items) else { return }
-        sharedDefaults?.set(data, forKey: recentlyUsedKey)
-    }
-
-    private func notifyTopShelfUpdate() {
-        notify()
+    private func persist(_ work: @escaping @Sendable (RecentItemsStorage) -> Void) {
+        guard let queue else {
+            work(storage)
+            return
+        }
+        queue.async { [storage] in work(storage) }
     }
 }

@@ -4,11 +4,11 @@ import TVServices
 final class ContentProvider: TVTopShelfContentProvider {
     override func loadTopShelfContent() async -> TVTopShelfContent? {
         let data = PaintingData.shared
-        let now = Date()
-        let today = data.paintingOfTheDay(on: now)
+        let today = data.paintingOfTheDay()
+        let images = Self.imageURLs()
         var sections: [TVTopShelfItemCollection<TVTopShelfSectionedItem>] = []
 
-        let featured = paintingItem(for: today, idPrefix: "potd", featured: true)
+        let featured = paintingItem(for: today, idPrefix: "potd", images: images, featured: true)
         if let featured {
             let section = TVTopShelfItemCollection(items: [featured])
             section.title = "Painting of the Day"
@@ -17,20 +17,17 @@ final class ContentProvider: TVTopShelfContentProvider {
 
         // Resolve persisted entries against the current catalog, just as the
         // in-app recents row does. Removed works must not leave empty cards.
-        let recents = await RecentlyUsedManager.shared.getRecentItems()
-        var seen = Set<String>()
+        let recents = RecentlyUsedManager.loadItems(from: UserDefaults(suiteName: "group.com.galleryglow.shared"))
         let recentItems = recents.compactMap { recent -> TVTopShelfSectionedItem? in
-            let key = "\(recent.type.rawValue)_\(recent.identifier)"
-            guard seen.insert(key).inserted else { return nil }
             switch recent.type {
             case .painting:
-                guard let painting = data.allPaintings.first(where: { $0.imageName == recent.identifier }) else { return nil }
-                return paintingItem(for: painting, idPrefix: "recent_painting")
+                guard let painting = data.painting(named: recent.identifier) else { return nil }
+                return paintingItem(for: painting, idPrefix: "recent_painting", images: images)
             case .gradient:
                 guard let palette = GradientPalette(rawValue: recent.identifier) else { return nil }
                 let resource = "gradient_" + palette.rawValue.lowercased().replacingOccurrences(of: " ", with: "_")
-                return item(identifier: "recent_\(key)", title: palette.rawValue,
-                            resource: resource, kind: "gradient", route: palette.rawValue)
+                return item(identifier: "recent_gradient_\(palette.rawValue)", title: palette.rawValue,
+                            imageURL: images[resource], kind: "gradient", route: palette.rawValue)
             }
         }
         if !recentItems.isEmpty {
@@ -40,7 +37,7 @@ final class ContentProvider: TVTopShelfContentProvider {
         }
 
         let selectedWorks = data.directorsCut.filter { $0.id != today.id }
-            .compactMap { paintingItem(for: $0, idPrefix: "dc") }
+            .compactMap { paintingItem(for: $0, idPrefix: "dc", images: images) }
         if !selectedWorks.isEmpty {
             let section = TVTopShelfItemCollection(items: selectedWorks)
             section.title = "Director’s Cut"
@@ -49,16 +46,17 @@ final class ContentProvider: TVTopShelfContentProvider {
         return sections.isEmpty ? nil : TVTopShelfSectionedContent(sections: sections)
     }
 
-    private func paintingItem(for painting: Painting, idPrefix: String, featured: Bool = false) -> TVTopShelfSectionedItem? {
+    private func paintingItem(for painting: Painting, idPrefix: String, images: [String: URL],
+                              featured: Bool = false) -> TVTopShelfSectionedItem? {
         let resource = painting.imageName.replacingOccurrences(of: "/", with: "_")
         return item(identifier: "\(idPrefix)_\(painting.imageName)", title: painting.title,
-                    resource: (featured ? "featured_" : "") + resource,
+                    imageURL: images[(featured ? "featured_" : "") + resource],
                     kind: "painting", route: painting.imageName)
     }
 
-    private func item(identifier: String, title: String, resource: String,
+    private func item(identifier: String, title: String, imageURL: URL?,
                       kind: String, route: String) -> TVTopShelfSectionedItem? {
-        guard let imageURL = imageURL(for: resource),
+        guard let imageURL,
               let encoded = route.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed),
               let url = URL(string: "galleryglow://\(kind)/\(encoded)") else { return nil }
         let item = TVTopShelfSectionedItem(identifier: identifier)
@@ -73,10 +71,16 @@ final class ContentProvider: TVTopShelfContentProvider {
         return item
     }
 
-    private func imageURL(for resource: String) -> URL? {
+    /// Every bundled shelf image by name. Listing the folder once replaces a
+    /// file lookup per card, and a missing image still leaves its card out.
+    private static func imageURLs() -> [String: URL] {
         // Pre-rendered 888 × 500 JPEGs keep the extension lightweight. Xcode
         // can preserve the resource folder or flatten it when bundling.
-        Bundle.main.url(forResource: resource, withExtension: "jpg", subdirectory: "TopShelfImages")
-            ?? Bundle.main.url(forResource: resource, withExtension: "jpg")
+        var urls = Bundle.main.urls(forResourcesWithExtension: "jpg", subdirectory: "TopShelfImages") ?? []
+        if urls.isEmpty {
+            urls = Bundle.main.urls(forResourcesWithExtension: "jpg", subdirectory: nil) ?? []
+        }
+        return Dictionary(urls.map { ($0.deletingPathExtension().lastPathComponent, $0.absoluteURL) },
+                          uniquingKeysWith: { first, _ in first })
     }
 }

@@ -88,11 +88,20 @@ final class GallerySession {
         // delayed StoreKit response. Reopening always checks the current day.
         freeViewingSelectionID = isDailyArtwork ? selection.id : nil
         self.selection = selection
-        switch selection {
-        case .painting(let painting): RecentlyUsedManager.shared.addPainting(painting)
-        case .gradient(let palette):
-            RecentlyUsedManager.shared.addGradient(palette: palette.rawValue,
-                                                  description: palette.displayDescription)
+        recordAsRecent(selection)
+    }
+
+    /// Reordering the recents row in the same update as the cover would lay out
+    /// the gallery behind it, so let the presentation go first.
+    private func recordAsRecent(_ selection: Selection) {
+        Task { @MainActor in
+            await Task.yield()
+            switch selection {
+            case .painting(let painting): RecentlyUsedManager.shared.addPainting(painting)
+            case .gradient(let palette):
+                RecentlyUsedManager.shared.addGradient(palette: palette.rawValue,
+                                                      description: palette.displayDescription)
+            }
         }
     }
 
@@ -134,7 +143,7 @@ final class GallerySession {
     static func selection(kind: String, identifier: String) -> Selection? {
         switch kind {
         case "painting":
-            return PaintingData.shared.allPaintings.first { $0.imageName == identifier }.map(Selection.painting)
+            return PaintingData.shared.painting(named: identifier).map(Selection.painting)
         case "gradient":
             return GradientPalette(rawValue: identifier).map(Selection.gradient)
         default: return nil

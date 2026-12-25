@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 // Run from the repository root: swift Tools/Release/render-brand.swift
 let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
 let assets = root.appendingPathComponent("Gallery Glow/Assets.xcassets")
+let artworks = root.appendingPathComponent("Gallery Glow/Artworks")
 let brand = assets.appendingPathComponent("App Icon & Top Shelf Image.brandassets")
 let previews = root.appendingPathComponent("artifacts/release-2026-10/previews")
 try FileManager.default.createDirectory(at: previews, withIntermediateDirectories: true)
@@ -108,8 +109,8 @@ func text(_ value: String, _ r: CGRect, size: CGFloat, serif: Bool = false, colo
     let font = NSFont(name: serif ? "Baskerville" : "AvenirNext-Medium", size: size) ?? .systemFont(ofSize: size)
     (value as NSString).draw(in: r, withAttributes: [.font: font, .foregroundColor: color])
 }
-func framedArt(_ path: String, in frame: CGRect) {
-    let image = NSImage(contentsOf: assets.appendingPathComponent(path))!
+func framedArt(_ name: String, in frame: CGRect) {
+    let image = NSImage(contentsOf: artworks.appendingPathComponent(name))!
     rect(frame, ink); rect(frame.insetBy(dx: 5, dy: 5), color(0xFFFCF4))
     let available = frame.insetBy(dx: 22, dy: 22), ratio = image.size.width/image.size.height
     let w = min(available.width, available.height*ratio), h = min(available.width, available.height*ratio)/ratio
@@ -126,8 +127,8 @@ for width in [1920,2320] {
             text("GALLERY GLOW",CGRect(x: 140+inset,y: 239,width: 680,height: 45),size: 26)
             text("Art, at home.",CGRect(x: 135+inset,y: 300,width: 740,height: 105),size: 90,serif: true)
             text("A space for art. A moment for you.",CGRect(x: 140+inset,y: 435,width: 690,height: 60),size: 28,color: forest)
-            framedArt("Monet/Stacks_of_Wheat_End_of_Summer.imageset/Stacks_of_Wheat_End_of_Summer.jpg",in:CGRect(x: 920+inset,y: 170,width: 390,height: 340))
-            framedArt("Church/Heart_of_the_Andes.imageset/Heart_of_the_Andes.jpg",in:CGRect(x: 1340+inset,y: 210,width: 440,height: 340))
+            framedArt("Monet_Stacks_of_Wheat_End_of_Summer.jpg",in:CGRect(x: 920+inset,y: 170,width: 390,height: 340))
+            framedArt("Church_Heart_of_the_Andes.jpg",in:CGRect(x: 1340+inset,y: 210,width: 440,height: 340))
             rect(CGRect(x: 140+inset,y: 571,width: 1640,height: 1),sand)
             text("THE COLLECTION  /  APPLE TV",CGRect(x: 140+inset,y: 597,width: 1640,height: 40),size: 18,color: forest)
         }

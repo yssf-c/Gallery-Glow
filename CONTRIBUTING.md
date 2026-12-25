@@ -24,7 +24,8 @@ xcodebuild test -project 'Gallery Glow.xcodeproj' -scheme 'Gallery Glow' \
   -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=-
 ```
 
-Use a current Xcode with the tvOS simulator installed. CI compiles the simulator
+Use a current Xcode with the tvOS simulator and Metal toolchain
+(`xcodebuild -downloadComponent MetalToolchain` on Xcode 26+) installed. CI compiles the simulator
 app to run tests; it does not perform a separate hardware Release build.
 Purchase and appearance tests exercise the real remote-driven UI;
 StoreKit integration tests cover purchases, Ask to Buy, historical ownership,

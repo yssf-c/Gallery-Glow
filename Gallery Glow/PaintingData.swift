@@ -13,6 +13,7 @@ nonisolated final class PaintingData: Sendable {
     let artists: [Artist]
     let allPaintings: [Painting]
     let directorsCut: [Painting]
+    let paintingsByImageName: [String: Painting]
 
     private init() {
         // Gustav Klimt
@@ -145,6 +146,14 @@ nonisolated final class PaintingData: Sendable {
 
         // Director's Cut - curated selection of fullscreen-optimized paintings
         directorsCut = allPaintings.filter { $0.forceFullScreen }
+
+        // Links and recents look paintings up by image name
+        paintingsByImageName = Dictionary(uniqueKeysWithValues: allPaintings.map { ($0.imageName, $0) })
+    }
+
+    /// Returns the painting with this image name, or nil if it left the catalog
+    func painting(named imageName: String) -> Painting? {
+        paintingsByImageName[imageName]
     }
 
     /// Returns a deterministic "painting of the day" based on the current date

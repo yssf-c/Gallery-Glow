@@ -28,8 +28,7 @@ final class CompleteGalleryUITests: XCTestCase {
     @MainActor
     private func focus(_ identifier: String, in app: XCUIApplication) {
         let target = app.buttons[identifier]
-        var previousFocus: String?
-        var previousMoveWasVertical = false
+        var horizontalVisits: Set<String> = []
         for _ in 0..<40 {
             if target.exists && target.hasFocus { return }
             guard target.exists,
@@ -37,6 +36,7 @@ final class CompleteGalleryUITests: XCTestCase {
                   // cells can disappear while iterating a previous snapshot.
                   app.buttons.matching(NSPredicate(format: "hasFocus == true")).firstMatch.exists else {
                 XCUIRemote.shared.press(.down)
+                horizontalVisits.removeAll()
                 continue
             }
             let current = app.buttons.matching(NSPredicate(format: "hasFocus == true")).firstMatch
@@ -44,19 +44,16 @@ final class CompleteGalleryUITests: XCTestCase {
             let dx = target.frame.midX - current.frame.midX
             let currentID = current.identifier
             // Align columns before changing rows: down from an empty column
-            // can skip an incomplete final row entirely. A full-width featured
-            // card cannot move horizontally, so fall back to the vertical move.
-            if abs(dx) > 100 && !(previousFocus == currentID && !previousMoveWasVertical) {
+            // can skip an incomplete final row entirely. Fall back to vertical
+            // if horizontal moves stall or oscillate across different column widths.
+            if abs(dx) > 100 && horizontalVisits.insert(currentID).inserted {
                 XCUIRemote.shared.press(dx > 0 ? .right : .left)
-                previousMoveWasVertical = false
             } else if abs(dy) > 100 {
                 XCUIRemote.shared.press(dy > 0 ? .down : .up)
-                previousMoveWasVertical = true
+                horizontalVisits.removeAll()
             } else {
                 XCUIRemote.shared.press(dx > 0 ? .right : .left)
-                previousMoveWasVertical = false
             }
-            previousFocus = currentID
         }
         XCTFail("Remote could not reach \(identifier): \(app.debugDescription)")
     }
