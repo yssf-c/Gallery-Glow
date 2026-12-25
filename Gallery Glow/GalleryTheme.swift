@@ -1,3 +1,4 @@
+import QuartzCore
 import SwiftUI
 import UIKit
 
@@ -63,13 +64,13 @@ struct GallerySectionHeading: View {
     }
 }
 
-/// A black shadow blurred once, then stretched like a nine-part image. Drawing it
-/// costs one textured quad, where a live shadow blurs again on every new frame.
-/// Callers set the strength with `.opacity` and the drop with `.offset`.
-private struct GalleryShadow: View {
-    private struct Artwork {
-        let image: UIImage
-        let capInsets: EdgeInsets
+/// A black shadow blurred once, then stretched like a nine-part image on a
+/// `CALayer`. Because the shadow lives on an unclipped sublayer rather than an
+/// expanded SwiftUI view, it never inflates a button's focus or accessibility frame.
+private struct GalleryShadow: UIViewRepresentable {
+    struct Artwork {
+        let cgImage: CGImage?
+        let contentsCenter: CGRect
         let margin: CGFloat
 
         /// - Parameter height: For surfaces too short to have a uniform middle to
@@ -85,7 +86,7 @@ private struct GalleryShadow: View {
             format.scale = 1
             format.opaque = false
             format.preferredRange = .standard
-            image = UIGraphicsImageRenderer(size: size, format: format).image { context in
+            let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
                 // Fill the shape beside the canvas, so only its shadow is drawn.
                 let shape = CGRect(origin: .zero, size: size)
                     .insetBy(dx: margin, dy: margin)
@@ -96,9 +97,50 @@ private struct GalleryShadow: View {
                 context.cgContext.addPath(Path(roundedRect: shape, cornerRadius: cornerRadius, style: .continuous).cgPath)
                 context.cgContext.fillPath()
             }
+            cgImage = image.cgImage
             let verticalCap = height == nil ? cap : 0
-            capInsets = EdgeInsets(top: verticalCap, leading: cap, bottom: verticalCap, trailing: cap)
+            contentsCenter = CGRect(
+                x: cap / size.width,
+                y: verticalCap / size.height,
+                width: (size.width - cap * 2) / size.width,
+                height: (size.height - verticalCap * 2) / size.height
+            )
             self.margin = margin
+        }
+    }
+
+    final class HostView: UIView {
+        private let shadowLayer = CALayer()
+        private var margin: CGFloat = 0
+
+        override init(frame: CGRect) {
+            super.init(frame: frame)
+            backgroundColor = .clear
+            isOpaque = false
+            clipsToBounds = false
+            isUserInteractionEnabled = false
+            isAccessibilityElement = false
+            shadowLayer.contentsScale = 1
+            layer.addSublayer(shadowLayer)
+        }
+
+        @available(*, unavailable)
+        required init?(coder: NSCoder) { fatalError() }
+
+        func apply(_ artwork: Artwork) {
+            guard margin != artwork.margin || (shadowLayer.contents as AnyObject?) !== artwork.cgImage else { return }
+            margin = artwork.margin
+            shadowLayer.contents = artwork.cgImage
+            shadowLayer.contentsCenter = artwork.contentsCenter
+            setNeedsLayout()
+        }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            shadowLayer.frame = bounds.insetBy(dx: -margin, dy: -margin)
+            CATransaction.commit()
         }
     }
 
@@ -113,11 +155,14 @@ private struct GalleryShadow: View {
     static var forCard: GalleryShadow { GalleryShadow(artwork: cardArtwork) }
     static var forButton: GalleryShadow { GalleryShadow(artwork: buttonArtwork) }
 
-    var body: some View {
-        Image(uiImage: artwork.image)
-            .resizable(capInsets: artwork.capInsets, resizingMode: .stretch)
-            .padding(-artwork.margin)
-            .accessibilityHidden(true)
+    func makeUIView(context: Context) -> HostView {
+        let view = HostView()
+        view.apply(artwork)
+        return view
+    }
+
+    func updateUIView(_ view: HostView, context: Context) {
+        view.apply(artwork)
     }
 }
 
