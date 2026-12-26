@@ -36,14 +36,11 @@ struct AppStoreScreenshotTests {
         if let p = painting("Michelangelo/Creation_of_Adam") {
             screens.append(("02-creation-of-adam", AnyView(ScreensaverView(painting: p))))
         }
-        if let p = painting("Munch/Linde_Frieze") {
-            screens.append(("03-linde-frieze", AnyView(ScreensaverView(painting: p))))
+        if let p = painting("Hokusai/Fine_Wind_Clear_Weather") {
+            screens.append(("03-red-fuji", AnyView(ScreensaverView(painting: p))))
         }
         if let p = painting("Botticelli/Birth_of_Venus") {
             screens.append(("04-birth-of-venus", AnyView(ScreensaverView(painting: p))))
-        }
-        if let p = painting("Hopper/Nighthawks") {
-            screens.append(("05-nighthawks", AnyView(ScreensaverView(painting: p))))
         }
         if let klimt = data.artists.first(where: { $0.name.contains("Klimt") }) {
             screens.append(("06-artist-klimt", AnyView(
@@ -55,17 +52,22 @@ struct AppStoreScreenshotTests {
         let scene = try #require(UIApplication.shared.connectedScenes.first as? UIWindowScene)
         let window = try #require(scene.windows.first)
         let originalRoot = window.rootViewController
-        defer { window.rootViewController = originalRoot }
+        let live = "gallery.livePainting"
+        let prefersLive = UserDefaults.standard.bool(forKey: live)
+        let timeZone = NSTimeZone.default
+        UserDefaults.standard.set(false, forKey: live)
+        window.overrideUserInterfaceStyle = .dark
+        defer {
+            window.rootViewController = originalRoot
+            window.overrideUserInterfaceStyle = .unspecified
+            UserDefaults.standard.set(prefersLive, forKey: live)
+            NSTimeZone.default = timeZone
+        }
 
         let outputDir = URL(fileURLWithPath: ProcessInfo.processInfo.environment["GALLERY_GLOW_SCREENSHOT_DIR"] ?? "/tmp/gg-shots")
         try FileManager.default.createDirectory(at: outputDir, withIntermediateDirectories: true)
 
-        for (name, view) in screens {
-            window.rootViewController = UIHostingController(rootView: view)
-
-            // Let images decode and entrance animations settle.
-            try await Task.sleep(for: .seconds(4))
-
+        func capture(_ name: String) throws {
             let renderer = UIGraphicsImageRenderer(size: window.bounds.size)
             let image = renderer.image { _ in
                 window.drawHierarchy(in: window.bounds, afterScreenUpdates: true)
@@ -74,5 +76,26 @@ struct AppStoreScreenshotTests {
             try png.write(to: outputDir.appendingPathComponent("\(name).png"))
         }
 
+        for (name, view) in screens {
+            window.rootViewController = UIHostingController(rootView: view)
+            // Let images decode and entrance animations settle.
+            try await Task.sleep(for: .seconds(4))
+            try capture(name)
+        }
+
+        // Live follows the Apple TV clock, so choose a time zone where it is late afternoon.
+        let andes = try #require(painting("Church/Heart_of_the_Andes"))
+        let now = Int(Date().timeIntervalSince1970) % 86_400
+        let offset = (16 * 3600 + 1800 - now + 43_200 + 86_400) % 86_400 - 43_200
+        NSTimeZone.default = try #require(TimeZone(secondsFromGMT: offset))
+        UserDefaults.standard.set(true, forKey: live)
+        window.rootViewController = UIHostingController(
+            rootView: ScreensaverView(painting: andes).environment(\.scenePhase, .active)
+        )
+        try await Task.sleep(for: .seconds(4))
+        try capture("05-live-andes")
+        // The controls hide after five seconds. Keep a clean frame to inspect the falls.
+        try await Task.sleep(for: .seconds(3))
+        try capture("live-andes-clean")
     }
 }

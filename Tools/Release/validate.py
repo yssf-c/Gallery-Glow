@@ -125,7 +125,7 @@ for path in [ROOT / 'README.md', ROOT / 'app-store-assets/metadata.md', *pages.k
     if re.search(r'youssef2430\.github\.io|github\.com/Youssef2430', path.read_text(), re.I):
         errors.append(f'Outdated website/repository URL: {path.relative_to(ROOT)}')
 
-screens = list((ROOT / 'app-store-assets/release-1.0-7').glob('*.png'))
+screens = list((ROOT / 'app-store-assets/release-1.1-9').glob('*.png'))
 if len(screens) != 8:
     errors.append('Expected eight current App Store screenshots')
 for path in screens:

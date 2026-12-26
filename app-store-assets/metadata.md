@@ -1,13 +1,13 @@
 # Gallery Glow — build 1.1 (9)
 
-Release package updated December 24, 2026. This document is the source for the
+Release package updated December 26, 2026. This document is the source for the
 updated listing; publishing the website or uploading a TestFlight build does not
 submit the app for App Review.
 
 Gallery Glow 1.0 is now available on the
 [App Store](https://apps.apple.com/app/id6779811163). The public listing was
-verified October 28, 2026. Version 1.1 is the first update: it adds 12 works and
-faster artwork loading. The In-App Purchase is unchanged.
+verified October 28, 2026. Version 1.1 is the first update: it adds 12 works,
+Live paintings, and faster artwork loading. The In-App Purchase is unchanged.
 
 ## URLs and contact
 
@@ -25,23 +25,23 @@ GitHub Pages publishes `main`, folder `/docs`.
 
 ## Current screenshot set
 
-Use the eight 3840 × 2160 PNGs in `app-store-assets/release-1.0-7/`, in filename
-order. They wrap fresh screenshots of the current app in a coordinated paper,
+Use the eight 3840 × 2160 PNGs in `app-store-assets/release-1.1-9/`, in filename
+order. Replace the whole 1.0 set, which says "9 artists". They wrap fresh screenshots of the current app in a coordinated paper,
 ink, and gold presentation. Images elsewhere in `app-store-assets/` are historical
-and must not be mixed into this set. They show the 1.0 collection of nine artists;
-retake them before advertising the larger one.
+and must not be mixed into this set. To retake them, run the
+**CI** workflow with `release_check` and download `app-store-screenshots`.
 
 1. `01-living-gallery.png` — actual home and daily free artwork
 2. `02-great-art.png` — Botticelli in full screen
 3. `03-the-artists.png` — artist browsing
-4. `04-nighthawks.png` — Hopper in full screen
+4. `04-live-paintings.png` — Church in Live mode
 5. `05-ambient-scenes.png` — Aurora ambient scene
 6. `06-masterpieces.png` — Michelangelo in full screen
-7. `07-quiet-moments.png` — Munch in full screen
+7. `07-quiet-moments.png` — Hokusai in full screen
 8. `08-lifetime.png` — lifetime purchase and restore screen
 
-Use the native `08-lifetime-pass.png` capture as the IAP review screenshot.
-[README.md](../README.md) documents capture and regeneration.
+The In-App Purchase is already approved and unchanged, so its review screenshot
+stays as it is.
 
 ## App Information
 
@@ -49,7 +49,7 @@ Use the native `08-lifetime-pass.png` capture as the IAP review screenshot.
 - Subtitle: **Classic art on your TV**
 - Primary category: **Entertainment**; secondary: **Lifestyle**
 - App price: **Free**, with an optional non-consumable purchase
-- Before releasing Live paintings, update App Store Connect privacy for optional coarse location (app functionality). Review MET Norway’s IP and coordinate logging against the current disclosure questions.
+- App Privacy (changed in 1.1, and must be published before submitting): **Yes, we collect data** → **Location → Coarse Location** → used for **App Functionality** → **not** linked to the user's identity → **not** used for tracking. Nothing else is collected. MET Norway logs the rounded coordinates, so Apple counts this as collection even though it is optional. This matches `PrivacyInfo.xcprivacy` and the [privacy policy](../docs/privacy.html).
 - Copyright: **2026 Youssef Chouay**
 - Platform: **Apple TV, tvOS 18 or later**
 
@@ -72,6 +72,10 @@ EXPLORE THE COLLECTION
 Discover 21 works by 20 artists, from Botticelli, Michelangelo, and Monet to
 Hokusai, Hiroshige, Morisot, Homer, and Bierstadt. Browse by artist, revisit your
 favorites in Recently Viewed, and open artwork directly from Apple TV's Top Shelf.
+
+BRING A PAINTING TO LIFE
+Press Right on the remote for Live: water moves, light follows the time of day, and
+you choose clear skies, overcast, or rain. Press Left for the original, untouched.
 
 CHANGE THE ATMOSPHERE
 Choose from five animated ambient scenes: Ocean Blue, Sunrise Gold, Aurora,
@@ -103,8 +107,8 @@ Lifetime owners get them all at no extra cost.
 Press Right on the remote while viewing a painting to bring it gently to life, and
 Down to change its weather. Press Left for the original.
 
-Paintings load faster, and opening artwork from the Top Shelf is smoother for
-lifetime owners.
+Paintings load faster, ambient scenes move more smoothly, and opening artwork from
+the Top Shelf is smoother for lifetime owners.
 
 ## In-app purchase
 
@@ -147,6 +151,20 @@ This update adds artwork, Live paintings, and faster loading. The purchase, its 
 points are the same as in version 1.0.
 
 ## Before App Review submission
+
+Archive and upload from a clean checkout of `main`, in Xcode or with:
+
+```sh
+xcodebuild archive -project 'Gallery Glow.xcodeproj' -scheme 'Gallery Glow' \
+  -configuration Release -destination 'generic/platform=tvOS' \
+  -archivePath artifacts/release-1.1-9/Gallery-Glow-1.1-9.xcarchive -allowProvisioningUpdates
+xcodebuild -exportArchive -archivePath artifacts/release-1.1-9/Gallery-Glow-1.1-9.xcarchive \
+  -exportOptionsPlist Tools/Release/ExportOptions.plist \
+  -exportPath artifacts/release-1.1-9/export -allowProvisioningUpdates
+```
+
+`ExportOptions.plist` only writes the IPA. Upload it with Transporter, or change
+`destination` to `upload` for that run.
 
 Create version 1.1 in App Store Connect, select the processed build 9, save the
 copy above, and verify purchase, cancellation, relaunch, and restoration through

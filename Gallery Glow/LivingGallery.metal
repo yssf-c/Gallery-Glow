@@ -12,6 +12,18 @@ static float hashCell(float2 p) {
     return fract((a.x + a.y) * a.z);
 }
 
+static float columnNoise(float x, float row) {
+    float cell = floor(x), f = fract(x);
+    return mix(hashCell(float2(cell, row)), hashCell(float2(cell + 1, row)), f * f * (3 - 2 * f));
+}
+
+// Falling water. Neighbouring columns get unrelated phases, so highlights run
+// down in strands. A periodic phase across x would draw a zigzag instead.
+static float strands(float2 uv, float t) {
+    return .6 * sin(uv.y * 70 - t * 4 + 11 * columnNoise(uv.x * 420, 3))
+         + .4 * sin(uv.y * 118 - t * 7 + 13 * columnNoise(uv.x * 230, 7));
+}
+
 static float pool(float2 uv, float2 center, float2 radius) {
     float2 d = (uv - center) / radius;
     return saturate(1.0 - dot(d,d));
@@ -58,8 +70,9 @@ static float drops(float2 uv, float t, float depth, float wind, bool snow) {
     float2 sky = float2(.0038 * sin(t * .24 + uv.y * 6), .0007 * sin(t * .28 + uv.x * 9));
     float2 foliage = float2(.0015, .0019) * sin(t * 1.6 + uv.x * 22 + uv.y * 7);
     if (falls) {
-        float stream = sin(uv.y * 181 - t * 10 + sin(uv.x * 390));
-        foliage = float2(.00023 * wave, .0021 * stream);
+        // Move the paint in broad sections: per-strand offsets would shred it.
+        float stream = sin(uv.y * 118 - t * 7 + 6 * columnNoise(uv.x * 60, 5));
+        foliage = float2(.00023 * wave, .0012 * stream);
     }
     float2 offset = mask.r * sky + mask.g * current + mask.b * foliage;
     offset *= printArt ? .42 : 1.0;
@@ -123,7 +136,9 @@ static float drops(float2 uv, float t, float depth, float wind, bool snow) {
         }
     }
     if (falls) {
-        color += mask.b * .052 * sin(uv.y * 185 - t * 10 + 1.4 * sin(uv.x * 355));
+        // The rapids at the foot of the Andes flow sideways, so soften strands there.
+        float vertical = art == 8 ? 1 - .65 * smoothstep(.88, .91, uv.y) : 1;
+        color += mask.b * .052 * vertical * strands(uv, t);
         float2 base = art == 8 ? float2(.59,.835) : float2(.457,.748);
         color += pool(uv, base, float2(.032,.021)) * (.045 + .016 * sin(t * 2));
     }

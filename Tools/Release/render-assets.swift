@@ -1,12 +1,12 @@
 import AppKit
 
 // Deterministic marketing layouts around screenshots of the actual app.
-// Run: swift Tools/Release/render-assets.swift /tmp/gallery-glow-release-7
+// Run: swift Tools/Release/render-assets.swift /tmp/gg-shots
 let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-let source = URL(fileURLWithPath: CommandLine.arguments.dropFirst().first ?? "/tmp/gallery-glow-release-7")
-let output = root.appendingPathComponent("app-store-assets/release-1.0-7")
+let source = URL(fileURLWithPath: CommandLine.arguments.dropFirst().first ?? "/tmp/gg-shots")
+let output = root.appendingPathComponent("app-store-assets/release-1.1-9")
 let web = root.appendingPathComponent("docs/assets")
-let previews = root.appendingPathComponent("artifacts/release-2026-10/previews")
+let previews = root.appendingPathComponent("artifacts/release-1.1-9/previews")
 try FileManager.default.createDirectory(at: previews, withIntermediateDirectories: true)
 try FileManager.default.createDirectory(at: output, withIntermediateDirectories: true)
 let paper = NSColor(srgbRed: 0.965, green: 0.961, blue: 0.937, alpha: 1)
@@ -38,10 +38,10 @@ let cards = [
     ("01-gallery-home", "Your own private gallery.", "A daily masterpiece. A whole collection to explore.", "01-living-gallery"),
     ("04-birth-of-venus", "Give great art a bigger stage.", "Timeless paintings, beautifully at home on Apple TV.", "02-great-art"),
     ("06-artist-klimt", "A closer look at the masters.", "Explore great artists, one quiet moment at a time.", "03-the-artists"),
-    ("05-nighthawks", "Set the scene. Stay a while.", "From Hopper’s city nights to Monet’s summer light.", "04-nighthawks"),
+    ("05-live-andes", "Bring a painting to life.", "Press Right for Live: moving water, changing light and weather.", "04-live-paintings"),
     ("07-gradient-aurora", "A little color. A different mood.", "Five animated ambient scenes for the space around you.", "05-ambient-scenes"),
     ("02-creation-of-adam", "A room with a different view.", "Art that fills your screen. Details worth slowing down for.", "06-masterpieces"),
-    ("03-linde-frieze", "Make time for something beautiful.", "Classic art, without accounts, ads, or distractions.", "07-quiet-moments"),
+    ("03-red-fuji", "Make time for something beautiful.", "Classic art, without accounts, ads, or distractions.", "07-quiet-moments"),
     ("08-lifetime-pass", "One purchase. Yours to keep.", "Every painting. Every ambient scene. No subscription.", "08-lifetime")
 ]
 for (index, card) in cards.enumerated() {

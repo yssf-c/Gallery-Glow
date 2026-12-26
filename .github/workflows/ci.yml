@@ -9,6 +9,10 @@ on:
         description: Run CompleteGalleryUITests in addition to the standard CI suite
         type: boolean
         default: false
+      release_check:
+        description: Compile the Release configuration for Apple TV and render App Store screenshots
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -122,4 +126,85 @@ jobs:
           path: |
             artifacts/complete-ui.xcresult
             complete-ui.log
+          retention-days: 14
+  release-build:
+    name: Release build for Apple TV
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.release_check == true }}
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Ensure the Metal compiler is available
+        run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
+      # Unsigned: this proves the shipping configuration compiles. It cannot be uploaded.
+      - name: Archive without signing
+        run: |
+          set -o pipefail
+          xcodebuild archive -project 'Gallery Glow.xcodeproj' -scheme 'Gallery Glow' \
+            -configuration Release -destination 'generic/platform=tvOS' \
+            -archivePath artifacts/GalleryGlow.xcarchive \
+            CODE_SIGNING_ALLOWED=NO | tee release-build.log
+      - name: Check the archived app
+        run: |
+          app='artifacts/GalleryGlow.xcarchive/Products/Applications/Gallery Glow.app'
+          for plist in "$app/Info.plist" "$app/PlugIns/Gallery Shelf.appex/Info.plist"; do
+            for key in CFBundleIdentifier CFBundleShortVersionString CFBundleVersion MinimumOSVersion DTSDKName; do
+              printf '%s: ' "$key"; /usr/libexec/PlistBuddy -c "Print :$key" "$plist"
+            done
+          done
+          du -sh "$app"
+          test -f "$app/default.metallib"
+          test -f "$app/PrivacyInfo.xcprivacy"
+          test "$(find "$app" -maxdepth 1 -name '*-hero.jpg' | wc -l)" -eq 21
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: release-build-log
+          path: release-build.log
+          retention-days: 14
+  screenshots:
+    name: App Store screenshots
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.release_check == true }}
+    runs-on: macos-26
+    timeout-minutes: 30
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_26.2.app/Contents/Developer
+      TVOS_RUNTIME: tvOS-26-2
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Ensure the Metal compiler is available
+        run: xcrun metal --version || xcodebuild -downloadComponent MetalToolchain
+      - name: Select installed tvOS simulator
+        run: python3 Tools/Release/select_simulator.py >> "$GITHUB_ENV"
+      - name: Start the simulator UI
+        run: |
+          xcrun simctl bootstatus "$TVOS_SIMULATOR_ID" -b
+          open -a Simulator --args -CurrentDeviceUDID "$TVOS_SIMULATOR_ID"
+      - name: Capture the app
+        env:
+          TEST_RUNNER_GALLERY_GLOW_SCREENSHOTS: '1'
+          TEST_RUNNER_GALLERY_GLOW_SCREENSHOT_DIR: /tmp/gg-shots
+        run: |
+          set -o pipefail
+          xcodebuild test -project 'Gallery Glow.xcodeproj' -scheme 'Gallery Glow' \
+            -destination "platform=tvOS Simulator,id=$TVOS_SIMULATOR_ID" \
+            -parallel-testing-enabled NO \
+            -only-testing:'Gallery GlowTests/AppStoreScreenshotTests' \
+            CODE_SIGNING_ALLOWED=YES CODE_SIGN_IDENTITY=- | tee screenshots.log
+          test "$(find /tmp/gg-shots -name '*.png' | wc -l)" -eq 9
+      - name: Compose the App Store cards
+        run: swift Tools/Release/render-assets.swift /tmp/gg-shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: app-store-screenshots
+          path: |
+            /tmp/gg-shots/*.png
+            app-store-assets/release-1.1-9/*.png
           retention-days: 14
