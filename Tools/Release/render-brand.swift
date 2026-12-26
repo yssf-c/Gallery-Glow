@@ -2,20 +2,15 @@ import AppKit
 import ImageIO
 import UniformTypeIdentifiers
 
-// Vector artwork exported for tvOS depth layers, Top Shelf, in-app use and the web.
+// Website icons for version 1.0. The app icon and Top Shelf come from paint_brand.py.
 // Run from the repository root: swift Tools/Release/render-brand.swift
 let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
-let assets = root.appendingPathComponent("Gallery Glow/Assets.xcassets")
-let artworks = root.appendingPathComponent("Gallery Glow/Artworks")
-let brand = assets.appendingPathComponent("App Icon & Top Shelf Image.brandassets")
-let previews = root.appendingPathComponent("artifacts/release-2026-10/previews")
-try FileManager.default.createDirectory(at: previews, withIntermediateDirectories: true)
 func color(_ hex: UInt32) -> NSColor {
     NSColor(srgbRed: CGFloat((hex >> 16) & 255)/255, green: CGFloat((hex >> 8) & 255)/255,
             blue: CGFloat(hex & 255)/255, alpha: 1)
 }
 let paper = color(0xF5F2E8), ink = color(0x252D26), gold = color(0xDDB350)
-let sage = color(0xA4AE86), forest = color(0x485D46), sand = color(0xD4C7A6)
+let sage = color(0xA4AE86), forest = color(0x485D46)
 func rect(_ r: CGRect, _ c: NSColor, radius: CGFloat = 0) {
     c.setFill(); NSBezierPath(roundedRect: r, xRadius: radius, yRadius: radius).fill()
 }
@@ -89,54 +84,5 @@ let destination = CGImageDestinationCreateWithURL(ico as CFURL, UTType.ico.ident
 for size in [16,32,48] { CGImageDestinationAddImage(destination, favicon(size).cgImage!, nil) }
 precondition(CGImageDestinationFinalize(destination))
 try save(favicon(32), root.appendingPathComponent("docs/favicon-32.png"))
-if CommandLine.arguments.contains("--web-only") {
-    print("Rendered rounded browser favicons with transparent corners.")
-    exit(0)
-}
-
-for (stack, w, h, suffix) in [("App Icon",400,240,"@1x"), ("App Icon",800,480,"@2x"), ("App Icon - App Store",1280,768,"")] {
-    let base = stack == "App Icon" ? "400x240" : "1280x768"
-    for layer in ["Back", "Middle", "Front"] {
-        let filename = "\(layer.lowercased())-\(base)\(suffix).png"
-        try save(icon(w,h,layer:layer), brand.appendingPathComponent("\(stack).imagestack/\(layer).imagestacklayer/Content.imageset/\(filename)"))
-    }
-}
-try save(icon(1280,768), previews.appendingPathComponent("app-icon.png"))
-try save(icon(144,144), assets.appendingPathComponent("GalleryBrandIcon.imageset/gallery-brand-icon.png"))
 try save(icon(180,180), root.appendingPathComponent("docs/apple-touch-icon.png"))
-
-func text(_ value: String, _ r: CGRect, size: CGFloat, serif: Bool = false, color: NSColor = ink) {
-    let font = NSFont(name: serif ? "Baskerville" : "AvenirNext-Medium", size: size) ?? .systemFont(ofSize: size)
-    (value as NSString).draw(in: r, withAttributes: [.font: font, .foregroundColor: color])
-}
-func framedArt(_ name: String, in frame: CGRect) {
-    let image = NSImage(contentsOf: artworks.appendingPathComponent(name))!
-    rect(frame, ink); rect(frame.insetBy(dx: 5, dy: 5), color(0xFFFCF4))
-    let available = frame.insetBy(dx: 22, dy: 22), ratio = image.size.width/image.size.height
-    let w = min(available.width, available.height*ratio), h = min(available.width, available.height*ratio)/ratio
-    image.draw(in: CGRect(x: available.midX-w/2, y: available.midY-h/2, width: w, height: h),
-               from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: [.interpolation:NSImageInterpolation.high])
-}
-for width in [1920,2320] {
-    for scale in [1,2] {
-        let bitmap = canvas(width*scale,720*scale) {
-            NSGraphicsContext.current!.cgContext.scaleBy(x: CGFloat(scale), y: CGFloat(scale))
-            rect(CGRect(x: 0,y: 0,width: width,height: 720),paper)
-            let inset = CGFloat(width-1920)/2
-            mark(CGRect(x: 140+inset,y: 135,width: 100,height: 70))
-            text("GALLERY GLOW",CGRect(x: 140+inset,y: 239,width: 680,height: 45),size: 26)
-            text("Art, at home.",CGRect(x: 135+inset,y: 300,width: 740,height: 105),size: 90,serif: true)
-            text("A space for art. A moment for you.",CGRect(x: 140+inset,y: 435,width: 690,height: 60),size: 28,color: forest)
-            framedArt("Monet_Stacks_of_Wheat_End_of_Summer.jpg",in:CGRect(x: 920+inset,y: 170,width: 390,height: 340))
-            framedArt("Church_Heart_of_the_Andes.jpg",in:CGRect(x: 1340+inset,y: 210,width: 440,height: 340))
-            rect(CGRect(x: 140+inset,y: 571,width: 1640,height: 1),sand)
-            text("THE COLLECTION  /  APPLE TV",CGRect(x: 140+inset,y: 597,width: 1640,height: 40),size: 18,color: forest)
-        }
-        let wide = width == 2320
-        let dir = wide ? "Top Shelf Image Wide.imageset" : "Top Shelf Image.imageset"
-        let name = wide ? "top-shelf-wide-2320x720" : "top-shelf-1920x720"
-        try save(bitmap, brand.appendingPathComponent("\(dir)/\(name)@\(scale)x.png"))
-        if scale == 1 { try save(bitmap, previews.appendingPathComponent("\(name).png")) }
-    }
-}
-print("Rendered layered tvOS icons, both Top Shelf formats, in-app mark, touch icon and favicon.")
+print("Rendered the website icons.")
