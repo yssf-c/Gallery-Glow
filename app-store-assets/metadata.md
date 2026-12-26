@@ -40,7 +40,7 @@ and must not be mixed into this set. To retake them, run the
 7. `07-quiet-moments.png` — Hokusai in full screen
 8. `08-lifetime.png` — lifetime purchase and restore screen
 
-The In-App Purchase is already approved and unchanged, so its review screenshot
+The In-App Purchase is already live and unchanged, so its review screenshot
 stays as it is.
 
 ## App Information
