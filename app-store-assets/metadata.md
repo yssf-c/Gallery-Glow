@@ -110,6 +110,8 @@ Down to change its weather. Press Left for the original.
 Paintings load faster, ambient scenes move more smoothly, and opening artwork from
 the Top Shelf is smoother for lifetime owners.
 
+The app also has a new icon, inspired by Monet's wheatstacks.
+
 ## In-app purchase
 
 - Reference/display name: **Gallery Glow Lifetime**
@@ -171,6 +173,7 @@ copy above, and verify purchase, cancellation, relaunch, and restoration through
 TestFlight on Apple TV. An owner updating from 1.0 must stay unlocked. Local StoreKit tests
 exercise the implementation but do not validate the App Store Connect product.
 
-When 1.1 goes live, run `node Tools/Anatomy/build.mjs --audit` on a Mac to update
+When 1.1 goes live, switch the website icons in `docs/` to
+`AppIcon/FiveOClock/favicon.svg` and run `node Tools/Anatomy/build.mjs --audit` on a Mac to update
 the website's interactive diagram. Until then it shows the 1.0 collection, so its
 daily painting matches the app people have.
