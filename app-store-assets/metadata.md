@@ -173,7 +173,7 @@ copy above, and verify purchase, cancellation, relaunch, and restoration through
 TestFlight on Apple TV. An owner updating from 1.0 must stay unlocked. Local StoreKit tests
 exercise the implementation but do not validate the App Store Connect product.
 
-When 1.1 goes live, switch the website icons in `docs/` to
-`AppIcon/FiveOClock/favicon.svg` and run `node Tools/Anatomy/build.mjs --audit` on a Mac to update
-the website's interactive diagram. Until then it shows the 1.0 collection, so its
-daily painting matches the app people have.
+The website in `docs/` publishes on merge, so hold its changes until the new version is
+on the App Store. For a release that changes the collection, retake the home screenshot
+and run `node Tools/Anatomy/build.mjs --audit` on a Mac to update the interactive
+diagram, so its daily painting matches the app people have.
