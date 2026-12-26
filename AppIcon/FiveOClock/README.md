@@ -14,4 +14,6 @@ This paints the icon layers, both Top Shelf banners, the mark on the purchase
 screen, and the two previews here. The seed is fixed, so it repeats exactly.
 
 - `lettering.png`: the banner text as an alpha mask, set in Avenir Next and Baskerville
-- `favicon.svg`: simplified website icon, for when 1.1 is live
+- `favicon.svg`: simplified website icon. `docs/favicon.svg` is a copy, and the PNG and
+  ICO files in `docs/` are rendered from it. `docs/apple-touch-icon.png` is
+  `icon-square.png` at 180 pixels
