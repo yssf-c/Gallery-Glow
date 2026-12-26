@@ -42,9 +42,9 @@ struct AppStoreScreenshotTests {
         if let p = painting("Botticelli/Birth_of_Venus") {
             screens.append(("04-birth-of-venus", AnyView(ScreensaverView(painting: p))))
         }
-        if let klimt = data.artists.first(where: { $0.name.contains("Klimt") }) {
-            screens.append(("06-artist-klimt", AnyView(
-                NavigationStack { ArtistView(artist: klimt) { _ in } }
+        if let monet = data.artists.first(where: { $0.name.contains("Monet") }) {
+            screens.append(("06-artist-monet", AnyView(
+                NavigationStack { ArtistView(artist: monet) { _ in } }
             )))
         }
         screens.append(("07-gradient-aurora", AnyView(GradientScreensaverView(palette: .aurora))))
@@ -78,8 +78,8 @@ struct AppStoreScreenshotTests {
 
         for (name, view) in screens {
             window.rootViewController = UIHostingController(rootView: view)
-            // Let images decode and entrance animations settle.
-            try await Task.sleep(for: .seconds(4))
+            // Let images decode and the viewer's controls hide, which takes five seconds.
+            try await Task.sleep(for: .seconds(7))
             try capture(name)
         }
 

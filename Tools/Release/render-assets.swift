@@ -37,7 +37,7 @@ func image(_ image: NSImage, in rect: CGRect) {
 let cards = [
     ("01-gallery-home", "Your own private gallery.", "A daily masterpiece. A whole collection to explore.", "01-living-gallery"),
     ("04-birth-of-venus", "Give great art a bigger stage.", "Timeless paintings, beautifully at home on Apple TV.", "02-great-art"),
-    ("06-artist-klimt", "A closer look at the masters.", "Explore great artists, one quiet moment at a time.", "03-the-artists"),
+    ("06-artist-monet", "A closer look at the masters.", "Explore great artists, one quiet moment at a time.", "03-the-artists"),
     ("05-live-andes", "Bring a painting to life.", "Press Right for Live: moving water, changing light and weather.", "04-live-paintings"),
     ("07-gradient-aurora", "A little color. A different mood.", "Five animated ambient scenes for the space around you.", "05-ambient-scenes"),
     ("02-creation-of-adam", "A room with a different view.", "Art that fills your screen. Details worth slowing down for.", "06-masterpieces"),
@@ -65,7 +65,7 @@ for (index, card) in cards.enumerated() {
 }
 // Website screenshots remain unadorned, so the native UI can be inspected.
 // docs/index.html serves gallery-home as 1200 and 1600 px WebP: re-encode both after rendering.
-for (input, name) in [("01-gallery-home", "gallery-home"), ("06-artist-klimt", "gallery-artist"), ("07-gradient-aurora", "gallery-ambient"), ("08-lifetime-pass", "gallery-lifetime")] {
+for (input, name) in [("01-gallery-home", "gallery-home"), ("06-artist-monet", "gallery-artist"), ("07-gradient-aurora", "gallery-ambient"), ("08-lifetime-pass", "gallery-lifetime")] {
     let shot = NSImage(contentsOf: source.appendingPathComponent(input + ".png"))!
     let bitmap = canvas(width: 1600, height: 900) { image(shot, in: CGRect(x: 0, y: 0, width: 1600, height: 900)) }
     try bitmap.representation(using: .jpeg, properties: [.compressionFactor: 0.86])!.write(to: web.appendingPathComponent(name + ".jpg"))
