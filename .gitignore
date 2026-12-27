@@ -67,6 +67,7 @@ fastlane/test_output
 
 *.sh
 !/generate_topshelf_images.sh
+!/Tools/test-core.sh
 
 .DS_Store
 

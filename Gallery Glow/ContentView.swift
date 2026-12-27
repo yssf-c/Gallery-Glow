@@ -80,6 +80,7 @@ private struct GalleryPresentation: ViewModifier {
     }
 
     private var paywallPainting: Painting {
+        if case .exhibition(let show) = session.pendingSelection { return show.stops[0].painting }
         if case .painting(let painting) = session.pendingSelection { return painting }
         return PaintingData.shared.painting(named: "Botticelli/Birth_of_Venus") ?? paintingOfTheDay
     }
@@ -154,6 +155,7 @@ private struct GalleryHomeScrollView: View {
                 GalleryMasthead()
                 PaintingOfTheDaySection(painting: paintingOfTheDay)
                 RecentlyUsedSection()
+                ExhibitionsSection()
                 DirectorsCutSection(paintings: PaintingData.shared.directorsCut)
                 ArtistsSection(artists: PaintingData.shared.artists)
                 GradientsSection()
@@ -288,6 +290,7 @@ struct RecentlyUsedSection: View {
                                 Group {
                                     switch selection {
                                     case .painting(let painting): DirectorsCutCard(painting: painting)
+                                    case .exhibition(let show): ExhibitionCard(exhibition: show)
                                     case .gradient(let palette): GradientCard(palette: palette)
                                     }
                                 }
@@ -322,7 +325,7 @@ struct DirectorsCutSection: View {
                         .accessibilityLabel("\(painting.title), \(painting.artistName), \(String(painting.year))")
                 }
             } header: {
-                GallerySectionHeading(number: "01", title: "Director’s Cut", detail: "\(paintings.count) selected works",
+                GallerySectionHeading(number: "02", title: "Director’s Cut", detail: "\(paintings.count) selected works",
                                       horizontalPadding: 0)
                     .padding(.bottom, -6) // 34 points above the first row.
             }
@@ -370,7 +373,7 @@ struct ArtistsSection: View {
                         .id(artist.id)
                 }
             } header: {
-                GallerySectionHeading(number: "02", title: "The Artists", detail: "Behind the brushstrokes",
+                GallerySectionHeading(number: "03", title: "The Artists", detail: "Behind the brushstrokes",
                                       horizontalPadding: 0)
                     .padding(.bottom, -6) // 34 points above the first row.
             }
@@ -416,7 +419,7 @@ struct GradientsSection: View {
                         .accessibilityIdentifier("gradient-card-\(palette.id)")
                 }
             } header: {
-                GallerySectionHeading(number: "03", title: "Color in Motion", detail: "A change of atmosphere",
+                GallerySectionHeading(number: "04", title: "Color in Motion", detail: "A change of atmosphere",
                                       horizontalPadding: 0)
                     .padding(.bottom, -6) // 34 points above the first row.
             }

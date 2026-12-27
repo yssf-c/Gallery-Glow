@@ -47,6 +47,27 @@ struct PurchaseFlowTests {
         #expect(!session.isStorePresented)
     }
 
+    @Test func exhibitionLinksCheckOwnershipAndStopOnRevocation() async throws {
+        let store = TestLifetimeStore()
+        let manager = PurchaseManager(store: store)
+        await manager.prepare()
+        let session = GallerySession(purchases: manager)
+        let show = try #require(Exhibition.all.first)
+        session.open(URL(string: "galleryglow://exhibition/\(show.id)")!)
+        #expect(session.isStorePresented)
+        #expect(session.selection == nil)
+        #expect(session.pendingSelection == .exhibition(show))
+        await manager.purchase()
+        session.reconcileAccess()
+        #expect(session.selection == .exhibition(show))
+        store.continuation.yield(.locked)
+        for _ in 0..<100 where manager.isUnlocked { await Task.yield() }
+        session.reconcileAccess()
+        #expect(session.selection == nil)
+        #expect(session.isStorePresented)
+        #expect(GallerySession.selection(kind: "exhibition", identifier: "unknown") == nil)
+    }
+
     @Test func cancellingDoesNotUnlockOrShowAnError() async {
         let store = TestLifetimeStore()
         store.result = .cancelled

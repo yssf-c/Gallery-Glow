@@ -161,7 +161,7 @@ struct ScreensaverView: View {
 
 // MARK: - Artwork
 
-private struct ScreensaverArtwork: View {
+struct ScreensaverArtwork: View {
     let painting: Painting
     let loader: PaintingImageLoader
     let motion: LivingArt?

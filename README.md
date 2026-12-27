@@ -15,6 +15,22 @@ SwiftUI · tvOS 18+ · Light and dark appearance · Apple TV Top Shelf · StoreK
 
 ![The current Apple TV app](docs/assets/gallery-home.jpg)
 
+## Exhibitions
+
+The Lifetime pass includes four looping exhibitions. **After the sun** follows
+evening light into Hopper’s diner. **A gathering wind** begins with a becalmed
+ship. **Into the distance** asks you to find tiny figures in wide landscapes.
+**Dark to light** moves through the whole collection by measured brightness,
+then returns by a different route.
+
+Choose a show and let it play. Left and Right step between works, even while
+paused. Up hides or brings back the looking notes. Down changes the time per
+work between 30 seconds, 1 minute, 5 minutes and 15 minutes. Play/Pause stops
+or resumes the walk. Back returns to the gallery. During automatic changes,
+colors sampled from the next painting fill the screen briefly. Reduce Motion
+skips this transition. Tours use the original still artworks, work offline,
+and leave Recently Viewed and the daily free painting alone.
+
 ## Viewing a painting
 
 Press Right for Live or Left for Original. The viewer remembers the mode.

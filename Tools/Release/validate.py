@@ -90,6 +90,19 @@ for name, width, height in paintings:
         if not (ROOT / 'Gallery Shelf/TopShelfImages' / f'{prefix}{resource}.jpg').exists():
             errors.append(f'{name}: missing {prefix or "standard "}Top Shelf card')
 
+# Color transitions use a generated manifest so Apple TV never has to
+# sample image pixels during playback. This check needs no image libraries.
+pigments = json.loads((ROOT / 'Gallery Glow/Pigments.json').read_text())
+if set(pigments) != {name for name, *_ in paintings}:
+    errors.append('Regenerate Pigments.json with Tools/Art/pigments.py')
+for name, sample in pigments.items():
+    colors = sample.get('colors', [])
+    light = sample.get('luminance')
+    if (len(colors) != 4 or len(set(colors)) != 4
+            or not all(re.fullmatch('#[0-9a-f]{6}', color) for color in colors)
+            or not isinstance(light, (float, int)) or not 0 <= light <= 1):
+        errors.append(f'{name}: invalid palette or luminance')
+
 # Profiles for forthcoming artwork may be present before the catalog changes.
 profiles = json.loads((ROOT / 'Tools/LivingArt/profiles.json').read_text())
 recipes = json.loads((ROOT / 'Gallery Glow/LivingArt.json').read_text())

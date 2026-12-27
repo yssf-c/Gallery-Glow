@@ -1,0 +1,24 @@
+#!/usr/bin/env bash
+# Run the same Foundation-only source and Swift Testing suites on Linux or Mac
+# without an Apple SDK, simulator, network dependency, or changes to the app.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+scratch="$(mktemp -d "${TMPDIR:-/tmp}/gallery-core.XXXXXXXX")"
+trap 'rm -rf "$scratch"' EXIT
+mkdir -p "$scratch/Sources/Gallery_Glow" "$scratch/Tests/CoreTests"
+cp "Gallery Glow/"{Models,PaintingData,ArtConditions,Exhibition}.swift "$scratch/Sources/Gallery_Glow/"
+cp "Gallery GlowTests/"{ArtConditions,Exhibition}Tests.swift "$scratch/Tests/CoreTests/"
+cat > "$scratch/Package.swift" <<'SWIFT'
+// swift-tools-version: 6.2
+import PackageDescription
+
+let package = Package(
+    name: "GalleryCore",
+    platforms: [.macOS(.v14)],
+    targets: [
+        .target(name: "Gallery_Glow", swiftSettings: [.defaultIsolation(MainActor.self)]),
+        .testTarget(name: "CoreTests", dependencies: ["Gallery_Glow"])
+    ]
+)
+SWIFT
+swift test --package-path "$scratch" -j 2

@@ -8,10 +8,12 @@ final class GallerySession {
     enum Selection: Identifiable, Equatable {
         case painting(Painting)
         case gradient(GradientPalette)
+        case exhibition(Exhibition)
 
         var id: String {
             switch self {
             case .painting(let painting): "painting/\(painting.id)"
+            case .exhibition(let show): "exhibition/\(show.id)"
             case .gradient(let palette): "gradient/\(palette.id)"
             }
         }
@@ -97,6 +99,9 @@ final class GallerySession {
         Task { @MainActor in
             await Task.yield()
             switch selection {
+            // A looping exhibition mustn't displace ten individually chosen
+            // works, or change the shared App Group schema used by Top Shelf.
+            case .exhibition: break
             case .painting(let painting): RecentlyUsedManager.shared.addPainting(painting)
             case .gradient(let palette):
                 RecentlyUsedManager.shared.addGradient(palette: palette.rawValue,
@@ -144,6 +149,8 @@ final class GallerySession {
         switch kind {
         case "painting":
             return PaintingData.shared.painting(named: identifier).map(Selection.painting)
+        case "exhibition":
+            return Exhibition.all.first { $0.id == identifier }.map(Selection.exhibition)
         case "gradient":
             return GradientPalette(rawValue: identifier).map(Selection.gradient)
         default: return nil
@@ -157,6 +164,7 @@ struct ScreensaverPresentation: View {
     var body: some View {
         switch selection {
         case .painting(let painting): ScreensaverView(painting: painting)
+        case .exhibition(let show): ExhibitionView(exhibition: show)
         case .gradient(let palette): GradientScreensaverView(palette: palette)
         }
     }
