@@ -70,12 +70,11 @@ const invitation = (sample, count) => `
 `;
 
 /** The take-home page with an invitation among the pieces. Nothing already in it changes. */
-export function addPostcards(html, { sample, fine } = pictures()) {
+export function addPostcards(html, sample, count) {
   const code = bundle(), style = source('postcard.css');
   if (/<\/style/i.test(style)) throw new Error('postcard.css would end too early.');
   const facts = Object.fromEntries(readAtlas().paintings.map(({ imageName, colors }) => [imageName, { colors: colors.map(({ hex }) => hex) }]));
-  const count = Object.keys(fine).length;
-  const data = JSON.stringify({ hash: hashOf(code), fine, facts }).replaceAll('<', '\\u003c');
+  const data = JSON.stringify({ hash: hashOf(code), facts }).replaceAll('<', '\\u003c');
   const put = (page, mark, text) => {
     if (page.split(mark).length !== 2) throw new Error(`The page changed around ${mark.trim()}. Update postcard.mjs.`);
     return page.replace(mark, () => text + mark);
@@ -92,7 +91,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (target.startsWith(join(root, 'docs/'))) throw new Error('Save the postcards outside the public website.');
   const { readGame } = await import('./build.mjs');
   const art = name => join(root, 'Gallery Glow/Artworks', `${name.replaceAll('/', '_')}-card.jpg`);
-  const paintings = readGame().paintings.map(painting => ({ ...painting, image: null, thumb: `data:image/jpeg;base64,${readFileSync(art(painting.name)).toString('base64')}` }));
+  const { sample, fine } = pictures();
+  const paintings = readGame().paintings.map(painting => ({ ...painting, image: fine[painting.name], thumb: `data:image/jpeg;base64,${readFileSync(art(painting.name)).toString('base64')}` }));
   const css = name => `<style>${readFileSync(join(root, 'docs', name), 'utf8')}</style>`;
   // The same landmarks as the game's own page, and none of its script.
   const bare = `<!DOCTYPE html>
@@ -108,7 +108,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
 </body>
 </html>
 `;
-  const html = addPostcards(bare);
+  const html = addPostcards(bare, sample, paintings.length);
   mkdirSync(dirname(target), { recursive: true });
   writeFileSync(target, html);
   console.log(`Wrote ${target}: ${paintings.length} paintings to stand in, ${(Buffer.byteLength(html) / 1e6).toFixed(1)} MB`);

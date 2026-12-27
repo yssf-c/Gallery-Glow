@@ -11,9 +11,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { jpegSize } from '../Atlas/build.mjs';
 import { buildPage, readGame } from './build.mjs';
-import { addPostcards } from './postcard.mjs';
+import { addPostcards, pictures } from './postcard.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const read = name => readFileSync(join(root, 'docs', name), 'utf8');
@@ -30,11 +29,13 @@ try {
   execFileSync('python3', [join(root, 'Tools/Where/pieces.py'), folder], { stdio: 'inherit' });
   for (const mystery of game.mysteries) mystery.piece = jpeg(join(folder, `${mystery.id}.jpg`));
 } finally { rmSync(folder, { recursive: true, force: true }); }
+// The game and the postcard desk share the same high-resolution plates.
+// Keeping them once also leaves just one URL per artwork for the image cache.
+const { sample, fine } = pictures();
 for (const painting of game.paintings) {
   const file = join(root, 'Gallery Glow/Artworks', painting.name.replaceAll('/', '_'));
-  const { width, height } = jpegSize(readFileSync(`${file}-hero.jpg`));
-  if (width < 1900) throw new Error(`Check the large picture of ${painting.title}`);
-  painting.image = { src: jpeg(`${file}-hero.jpg`), width, height };
+  painting.image = fine[painting.name];
+  if (!painting.image || painting.image.width < 1900) throw new Error(`Check the large picture of ${painting.title}`);
   painting.thumb = jpeg(`${file}-card.jpg`);
 }
 
@@ -52,7 +53,7 @@ const html = buildPage(game)
   .replace(/href="(?:\.\/|((?:atlas|privacy|support)\.html))"/g, (_, file) => `href="${base}${file ?? ''}"`);
 if (/<(?:img|script)[^>]* src="(?!data:)|<link /.test(html) || /"assets\//.test(html)) throw new Error('A page resource was left out of the single file.');
 // The postcards belong to this edition only, and leave the page above as it is.
-const page = addPostcards(html);
+const page = addPostcards(html, sample, game.paintings.length);
 mkdirSync(dirname(target), { recursive: true });
 writeFileSync(target, page);
 console.log(`Wrote ${target}: ${game.mysteries.length} details and postcards, ${(Buffer.byteLength(page) / 1e6).toFixed(1)} MB`);

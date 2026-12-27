@@ -49,13 +49,16 @@
 .pc-small { position: absolute; left: 5.4cqw; bottom: 4.8cqw; font-size: 2.7cqw; font-weight: 600; line-height: 1.2; letter-spacing: -.02em; }
 .pc-reverse { --pen: #24408e; display: block; background: #fbf8ee; color: #131311; }
 .pc-reverse .pc-letter { position: absolute; inset: 5.6cqw auto 5cqw 5.4cqw; display: flex; flex-direction: column; justify-content: space-between; gap: 2cqw; width: 32cqw; }
+/* Firefox includes ink below the line box in scrollHeight. Reserve room
+   for descenders and Arabic marks before measuring the writing. */
+.pc-reverse .pc-pen:not(:empty), .pc-cover .pc-to { padding-block: .35em .5em; }
 .pc-reverse .pc-clue { min-height: 0; max-height: 46cqw; overflow: hidden; font-size: 6.6cqw; line-height: 1.2; text-wrap: balance; white-space: pre-line; }
-.pc-reverse .pc-from { flex: none; max-height: 10cqw; overflow: hidden; font-size: 4cqw; line-height: 1.25; }
+.pc-reverse .pc-from { flex: none; max-height: 13cqw; overflow: hidden; font-size: 4cqw; line-height: 1.25; }
 .pc-address { position: absolute; inset: 4.4cqw 4.6cqw 4.4cqw 40.4cqw; padding-left: 3.6cqw; border-left: .25cqw solid #c9c5b6; }
 .pc-address .pc-postmark { position: absolute; right: -1cqw; top: -1.6cqw; width: 25cqw; color: #131311; opacity: .34; transform: rotate(4deg); }
 .pc-for { display: flex; align-items: baseline; gap: 1.6cqw; }
 .pc-for small { flex: none; color: #62635b; font-size: 2.3cqw; font-weight: 600; }
-.pc-for .pc-to { flex: 1; min-width: 0; max-height: 8.4cqw; overflow: hidden; font-size: 4.6cqw; line-height: 1.2; }
+.pc-for .pc-to { flex: 1; min-width: 0; max-height: 9.5cqw; overflow: hidden; font-size: 4.6cqw; line-height: 1.2; }
 .pc-address .pc-for { height: 9cqw; margin-right: 23.5cqw; }
 .pc-strip { display: grid; grid-template-columns: repeat(3, 1fr); align-items: end; gap: 2.4cqw 2cqw; margin-top: 2.6cqw; }
 .pc-strip div { display: grid; }

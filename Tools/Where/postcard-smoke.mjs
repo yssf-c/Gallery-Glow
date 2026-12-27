@@ -14,17 +14,21 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { unpack } from './postcard-model.js';
 
-const { chromium } = await import(process.env.PLAYWRIGHT ?? 'playwright');
+// WHERE_BROWSER=firefox or webkit runs the portable checks. CHROME
+// selects a local executable only on Chromium.
+const engine = process.env.WHERE_BROWSER || 'chromium';
+const playwright = await import(process.env.PLAYWRIGHT ?? 'playwright');
 const args = process.argv.slice(2), only = args.filter(arg => arg.startsWith('--only=')).map(arg => arg.slice(7)), [file, shots] = args.filter(arg => !arg.startsWith('--'));
 if (!file) throw new Error('Use postcard-smoke.mjs take-home.html [--only=words] [folder]');
 const folder = mkdtempSync(join(tmpdir(), 'postcard-smoke-'));
-const browser = await chromium.launch({ executablePath: process.env.CHROME });
-const desk = { viewport: { width: 1440, height: 900 } }, phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true };
+const browser = await playwright[engine].launch({ executablePath: process.env.WHERE_EXECUTABLE || (engine === 'chromium' ? process.env.CHROME : undefined), timeout: 120000 });
+const desk = { viewport: { width: 1440, height: 900 } }, phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isMobile: engine !== 'firefox', hasTouch: true };
 
 async function visit(path, options = desk) {
-  const context = await browser.newContext({ offline: true, acceptDownloads: true, colorScheme: 'light', reducedMotion: 'reduce', ...options });
+  const context = await browser.newContext({ offline: engine !== 'webkit', acceptDownloads: true, colorScheme: 'light', reducedMotion: 'reduce', ...options });
   const page = await context.newPage();
-  page.setDefaultTimeout(8000);
+  await page.route(/^https?:/i, route => route.abort());
+  page.setDefaultTimeout(60000);
   page.problems = [];
   page.on('pageerror', error => page.problems.push(error.message));
   page.on('console', message => message.type() === 'error' && page.problems.push(message.text()));
@@ -371,7 +375,7 @@ const checks = {
     writeFileSync(broken, html.replace(/<\/script>\n<\/body>/, 'alert("changed")</script>\n</body>'));
     page = await visit(broken);
     assert.equal(await page.locator('.pc').count(), 0);
-    assert.ok(page.problems.length === 1 && /Content Security Policy/i.test(page.problems[0]), String(page.problems));
+    assert.ok(page.problems.length === 1 && /Content[- ]Security[- ]Policy/i.test(page.problems[0]), String(page.problems));
     page.problems.length = 0;
     await done(page);
     page = await visit(path, { ...phone, javaScriptEnabled: false });
@@ -505,6 +509,10 @@ let failed = 0;
 try {
   for (const [name, check] of Object.entries(checks)) {
     if (only.length && !only.some(words => name.includes(words))) continue;
+    if (engine !== 'chromium' && (name.startsWith('fingers') || name.startsWith('the card prints'))) {
+      console.log('skip ' + name + ' (requires Chromium DevTools)');
+      continue;
+    }
     const from = Date.now();
     try { await check(); console.log(`ok   ${name} (${((Date.now() - from) / 1000).toFixed(1)} s)`); } catch (error) { failed++; console.error(`FAIL ${name}\n${error.stack}`); for (const context of browser.contexts()) await context.close(); }
   }

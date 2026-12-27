@@ -39,7 +39,7 @@ let kit;
 function open() {
   if (kit) return kit;
   const box = JSON.parse(document.getElementById('postcard-data').textContent);
-  const paintings = box.paintings ?? JSON.parse(document.getElementById('where-data').textContent).paintings.map(painting => ({ ...painting, image: box.fine[painting.name], ...box.facts[painting.name] }));
+  const paintings = box.paintings ?? JSON.parse(document.getElementById('where-data').textContent).paintings.map(painting => ({ ...painting, ...box.facts[painting.name] }));
   return kit = { hash: box.hash, post: box.post, paintings, works: new Map(paintings.map(painting => [painting.name, painting])) };
 }
 
@@ -101,9 +101,10 @@ function writeOn(reverse, { to, from, clue }) {
   $('.pc-clue', reverse).textContent = clue || 'Where am I?';
   $('.pc-from', reverse).textContent = from;
   $('.pc-to', reverse).textContent = to || 'you';
-  fit($('.pc-clue', reverse), [6.6, 5.6, 4.8, 4.1, 3.5, 3, 2.5, 2]);
+  // Fit the signature first so the clue gets the space that remains.
   fit($('.pc-from', reverse), [4, 3.2, 2.6, 2]);
-  fit($('.pc-to', reverse), [4.6, 3.8, 3, 2.4, 2]);
+  fit($('.pc-clue', reverse), [6.6, 5.6, 4.8, 4.1, 3.5, 3, 2.5, 2]);
+  fit($('.pc-to', reverse), [4.6, 3.8, 3, 2.4, 2, 1.8, 1.6]);
 }
 
 const sampler = document.createElement('canvas');

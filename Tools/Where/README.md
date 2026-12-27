@@ -67,4 +67,6 @@ PLAYWRIGHT=/path/to/playwright/index.mjs CHROME=/path/to/chrome \
 It uses a mouse, a keyboard and a finger, plays all the pieces, and checks hints,
 reduced motion, dark mode, narrow screens, printing and the page without scripts.
 
+The private file also includes [postcards](POSTCARDS.md). Both activities use the same set of WebP images, up to 2880 pixels wide. A card keeps its own six paintings and opens independently. Keep these files private.
+
 The browser checks run at most four workers on the website and two on the large take-home file. Set `WHERE_WORKERS=1` on a busy machine to play one case at a time.
