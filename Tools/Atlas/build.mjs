@@ -228,9 +228,9 @@ export function buildPage({ paintings, swatches, words }) {
   <link rel="stylesheet" href="atlas.css?v=2">
   <link rel="stylesheet" href="atlas-prints.css?v=1">
   <link rel="stylesheet" href="atlas-exhibition.css?v=1">
-  <link rel="stylesheet" href="atlas-yours.css?v=1">
+  <link rel="stylesheet" href="atlas-yours.css?v=2">
   <script defer src="pigment-print.js?v=1"></script>
-  <script type="module" src="atlas.js?v=4"></script>
+  <script type="module" src="atlas.js?v=5"></script>
 </head>
 <body class="atlas-page">
   <a class="skip-link" href="#main">Skip to content</a>

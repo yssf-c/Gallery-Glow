@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { root } from '../Anatomy/catalog.mjs';
 import { build, publicImages } from './build.mjs';
 import { header, withOrientation } from './fixtures.mjs';
-import { contrast, difference, hexToLab, inkOn, rgbToLab } from '../../docs/atlas-model.js';
+import { cover, edgeOf, distanceMap, contrast, difference, hexToLab, inkOn, rgbToLab } from '../../docs/atlas-model.js';
 import {
   amountOf, answer, colorAt, colorNames, inspect, labToHex, LIMITS, nameOf, palette, placeOf, rankByColor, rankByPalette, readColor,
   shareText, signature, strongest, tally, upright
@@ -91,6 +91,11 @@ test('a match is paint that is really there, and enough of it to see', () => {
   const plain = ['#d9c8ab', 0, 0, 1, 1];
   const [speck, coat] = [.01, .07].map(size => answer(tally(picture([plain, ['#d2281e', .5, .5, size, size]])), hexToLab('#d2281e')));
   assert.ok(speck.away > .15, `a speck counts as ${speck.away}`);
+  assert.ok(speck.apart > .15);
+  for (const fraction of [.02, .03, .04, .05, .06]) {
+    const match = answer(tally(picture([plain, ['#d2281e', .5, .5, fraction, fraction]], 100, 100)), hexToLab('#d2281e'));
+    assert.equal(labToHex(match.lab), plain[0], fraction + ' fleck cannot represent the wall');
+  }
   assert.ok(coat.away < .02 && coat.apart < .01);
   assert.ok(Math.abs(amountOf(half, hexToLab('#1b2a4a')) - .5) < .01);
 });
@@ -224,4 +229,29 @@ test('the promise about photos is kept by the code as well as the words', () => 
   assert.match(page, /Content-Security-Policy" content="default-src 'self';[^"]*connect-src 'none'; form-action 'none'/);
   assert.match(readFileSync(join(root, 'Tools/Atlas/portable.mjs'), 'utf8'), /default-src \\'none\\';[^"]*form-action \\'none\\'/);
   assert.match(page, /<div class="bring" hidden>/, 'the door waits for the script that opens it');
+});
+
+test('transparent pixels stay covered and never widen the color mask', () => {
+  const { labs } = picture([['#000000', 0, 0, .01, 1], ['#ffffff', 0, 0, .01, .5]]);
+  const map = distanceMap(labs, hexToLab('#ffffff'));
+  const edge = edgeOf(map);
+  assert.ok(Number.isFinite(edge) && edge < .1);
+  assert.equal(cover(map[0], edge), 0);
+  assert.equal(cover(map[1], edge), 1);
+  assert.equal(cover(map[7900], edge), 1);
+  assert.ok(Number.isFinite(edgeOf(Float32Array.of(NaN))));
+});
+
+test('a late HEIF meta box wins over ispe in the compressed image bytes', () => {
+  const photo = header.heif('avif', [64, 64], [1200, 900]);
+  const data = Buffer.alloc(600000);
+  data.writeUInt32BE(data.length);
+  data.write('mdat', 4);
+  data.writeUInt32BE(20, 12);
+  data.write('ispe', 16);
+  data.writeUInt32BE(40000, 24);
+  data.writeUInt32BE(40000, 28);
+  const late = Buffer.concat([photo.subarray(0,24), data, photo.subarray(24)]);
+  assert.deepEqual(inspect(late.subarray(0, 2**19)), { type:'avif', width:0, height:0, more:true });
+  assert.deepEqual(inspect(late), { type:'avif', width:1200, height:900 });
 });

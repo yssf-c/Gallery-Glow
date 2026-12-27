@@ -112,12 +112,16 @@ export function distanceMap(labs, target) {
 // Thin pencil lines never reach their full color in a small image, so the edge
 // moves out until at least 2% of the painting stays visible.
 export function edgeOf(map) {
+  // Transparent parts of a cutout are not paint. Typed arrays put NaNs last.
   const ranked = Float32Array.from(map).sort();
-  return Math.max(OUTER, ranked[Math.floor(ranked.length / 50)]);
+  let count = ranked.length;
+  while (count && !Number.isFinite(ranked[count - 1])) count--;
+  return count ? Math.max(OUTER, ranked[Math.floor(count / 50)]) : OUTER;
 }
 // 0 leaves the painting alone, 1 covers a pixel. `edge` closes in from the
 // furthest pixel to `edgeOf(map)` while the painting drains.
 export function cover(distance, edge) {
+  if (!Number.isFinite(distance)) return 1;
   const inner = edge * INNER / OUTER;
   const t = Math.min(1, Math.max(0, (distance - inner) / (edge - inner)));
   return t * t * (3 - 2 * t);

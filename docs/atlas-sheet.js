@@ -1,6 +1,6 @@
 // A sheet over a picture that hides everything except one color. The pair of walls
 // and "Start with a color of yours" both use it, so a photo drains like a painting.
-import { cover, distanceMap, edgeOf, hexToRgb, inkOn, rgbToLab } from './atlas-model.js?v=2';
+import { cover, distanceMap, edgeOf, hexToRgb, inkOn, rgbToLab } from './atlas-model.js?v=3';
 
 // Lab values for every pixel of an image or a canvas, scaled to fit `edge`.
 export function pixels(source, sourceWidth, sourceHeight, scale) {

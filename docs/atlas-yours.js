@@ -4,12 +4,12 @@
 // The photo is only ever a canvas in this tab. It is never given an address, put in
 // storage, in the history or in anything the atlas saves, and closing lets it go.
 // The one thing handed on is the id of a painting's color, and only when asked.
-import { closestColor, difference, escape, headline, hexToLab, pictureHTML, wallStyle } from './atlas-model.js?v=2';
+import { closestColor, difference, escape, headline, hexToLab, pictureHTML, wallStyle } from './atlas-model.js?v=3';
 import {
   amountOf, colorAt, inspect, labToHex, LIMITS, nameOf, palette, placeOf, rankByColor, rankByPalette, readColor, shareText, signature,
   strongest, tally, upright
-} from './atlas-match.js?v=1';
-import { drain, pixels, sample, sheetOver } from './atlas-sheet.js?v=1';
+} from './atlas-match.js?v=2';
+import { drain, pixels, sample, sheetOver } from './atlas-sheet.js?v=2';
 
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const between = (low, value, high) => Math.min(high, Math.max(low, value));
@@ -67,6 +67,7 @@ async function read(file) {
       throw new Problem('vast', `That photo is ${Math.round(width * height / 1e6)} megapixels, more than this page can open. Try a smaller copy.`);
     }
   };
+  if (facts.more) throw new Problem(facts.type === 'heic' ? 'heic' : 'broken');
   check(facts);
   // Browsers have not always agreed about turning a photo. Tell the decoder it is
   // upright already, then turn it here.
@@ -76,7 +77,20 @@ async function read(file) {
     source = new Blob([bytes.subarray(0, facts.at), straight, file.slice(facts.at + 2)], { type: 'image/jpeg' });
   }
   let bitmap;
-  try { bitmap = await createImageBitmap(source); } catch { throw new Problem(facts.type === 'heic' ? 'heic' : 'broken'); }
+  // JPEG orientation is handled above. For other formats the decoder can
+  // rotate the picture itself, so don't impose raw header dimensions.
+  if (facts.type === 'jpeg' && Math.max(facts.width, facts.height) > SHOWN) {
+    const scale = SHOWN / Math.max(facts.width, facts.height);
+    try {
+      bitmap = await createImageBitmap(source, {
+        resizeWidth: Math.max(1, Math.round(facts.width * scale)),
+        resizeHeight: Math.max(1, Math.round(facts.height * scale)), resizeQuality: 'high'
+      });
+    } catch (error) {
+      if (!(error instanceof TypeError)) throw new Problem('broken');
+    }
+  }
+  try { bitmap ??= await createImageBitmap(source); } catch { throw new Problem(facts.type === 'heic' ? 'heic' : 'broken'); }
   try {
     check(bitmap);
     const { width: w, height: h } = bitmap;
@@ -120,6 +134,7 @@ function chart(level) {
   const large = canvas.getContext('2d');
   large.imageSmoothingQuality = 'high';
   large.drawImage(small, 0, 0, canvas.width, canvas.height);
+  small.width = small.height = 0;
   return { canvas, labs, width, height };
 }
 function placeOnChart([L, a, b]) {
@@ -195,8 +210,8 @@ const layout = () => `
           <ul class="chips"></ul>
         </div>
         <div class="wall-caption">
-          <label class="code"><span>Code or name</span><input type="text" maxlength="80" spellcheck="false" autocomplete="off" autocapitalize="none" enterkeyhint="done"></label>
-          <p class="yours-hint"></p>
+          <label class="code"><span>Code or name</span><input type="text" maxlength="80" aria-describedby="yours-hint" spellcheck="false" autocomplete="off" autocapitalize="none" enterkeyhint="done"></label>
+          <p class="yours-hint" id="yours-hint"></p>
         </div>
       </div>
     </section>
@@ -283,10 +298,10 @@ export function mountYours(paintings, swatches, follow) {
     point.hidden = !place;
     if (place) {
       point.style.cssText = `left:${place[0] * 100}%;top:${place[1] * 100}%;--c:${hex}`;
-      for (const slider of dialog.querySelectorAll('[data-axis]')) {
-        slider.value = place[slider.dataset.axis === 'x' ? 0 : 1] * 100;
-        slider.setAttribute('aria-valuetext', `${nameOf(lab)}, ${hex}`);
-      }
+    }
+    for (const slider of dialog.querySelectorAll('[data-axis]')) {
+      slider.value = place ? place[slider.dataset.axis === 'x' ? 0 : 1] * 100 : 50;
+      slider.setAttribute('aria-valuetext', place ? `${nameOf(lab)}, ${hex}` : 'Outside this photo. Use the arrow keys to pick a color.');
     }
     dialog.querySelectorAll('.mine .chip').forEach((button, i) => button.setAttribute('aria-pressed', String(i === chip)));
     if (picture.kind === 'chart' && place) drawLevels();
@@ -307,7 +322,12 @@ export function mountYours(paintings, swatches, follow) {
   const hint = () => notice(isPhoto() ? 'Touch the photo anywhere to try another color.' : 'Touch the chart, or type a color you already know.');
 
   function hang(next) {
+    const replacing = !!picture;
     release();
+    if (replacing) {
+      dialog.scrollTop = 0;
+      find('#yours-title').focus({ preventScroll: true });
+    }
     picture = next;
     whole = false;
     const art = find('.picker');
@@ -340,6 +360,15 @@ export function mountYours(paintings, swatches, follow) {
   function release() {
     motion++;
     clear();
+    clearTimeout(resting);
+    if (frame !== undefined) cancelAnimationFrame(frame);
+    frame = undefined;
+    if (held) {
+      const { art, id } = held;
+      held = null;
+      art.classList.remove('is-touched', 'by-hand');
+      if (art.hasPointerCapture(id)) art.releasePointerCapture(id);
+    }
     if (picture) picture.canvas.width = picture.canvas.height = 0;
     picture = chosen = match = null;
     matches = [];
@@ -471,13 +500,17 @@ export function mountYours(paintings, swatches, follow) {
     const { canvas } = picture;
     const next = chart(level);
     canvas.getContext('2d').drawImage(next.canvas, 0, 0);
+    next.canvas.width = next.canvas.height = 0;
     Object.assign(picture, { labs: next.labs, level });
   }
 
   /* One color at a time, as on the pair */
 
   function clear() {
-    for (const { canvas } of sheets) canvas.remove();
+    for (const { canvas } of sheets) {
+      canvas.remove();
+      canvas.width = canvas.height = 0;
+    }
     sheets = [];
   }
   async function reveal() {
@@ -515,8 +548,14 @@ export function mountYours(paintings, swatches, follow) {
   /* Opening and closing */
 
   const failed = error => (error instanceof Problem ? error.message : problems.broken);
+  let fetching = false, returning = false;
+  function markOpen() {
+    if (!history.state?.yours) history.pushState({ ...history.state, yours: true }, '');
+  }
   function enter() {
     if (dialog.open) return;
+    // The close event is queued. A replacement can arrive before it does.
+    if (dialog.childNodes.length) reset();
     isolated = false;
     dialog.innerHTML = layout();
     dialog.classList.remove('has-photo', 'is-live');
@@ -525,16 +564,21 @@ export function mountYours(paintings, swatches, follow) {
     dialog.scrollTop = 0;
     // Going back, or swiping back on a phone, leaves here before it leaves the route.
     // The entry says that something was open and nothing about what.
-    history.pushState({ ...history.state, yours: true }, '');
+    if (!returning) markOpen();
     find('#yours-title').focus({ preventScroll: true });
-    if (!shelved) collection(paintings, swatches).then(all => {
-      shelved = all;
-      if (chosen && dialog.open) take(chosen, { keep: true });
-    });
+    if (!shelved && !fetching) {
+      fetching = true;
+      collection(paintings, swatches).then(all => {
+        fetching = false;
+        shelved = all;
+        if (chosen && dialog.open) take(chosen, { keep: true });
+      });
+    }
   }
   function pick(hex = START) {
     enter();
     loading++;
+    dialog.removeAttribute('aria-busy');
     const lab = hexToLab(hex), level = levelOf(lab);
     hang({ ...chart(level), kind: 'chart', level });
     take({ lab, hex, place: placeOnChart(lab), chip: level });
@@ -568,20 +612,32 @@ export function mountYours(paintings, swatches, follow) {
     say(failed(error));
   }
   function leave() { dialog.close(); }
-  dialog.addEventListener('close', () => {
-    if (history.state?.yours) history.back();
+  function reset() {
     loading++;
     release();
     picker.value = '';
     dialog.replaceChildren();
     dialog.removeAttribute('aria-busy');
+  }
+  dialog.addEventListener('close', () => {
+    if (dialog.open) return;
+    reset();
+    if (history.state?.yours && !returning) {
+      returning = true;
+      history.back();
+    }
   });
-  addEventListener('popstate', event => { if (dialog.open && !event.state?.yours) dialog.close(); });
+  addEventListener('popstate', event => {
+    if (returning) {
+      returning = false;
+      if (dialog.open) markOpen();
+    } else if (dialog.open && !event.state?.yours) dialog.close();
+  });
   async function go(id) {
     const back = history.state?.yours && new Promise(resolve => addEventListener('popstate', resolve, { once: true }));
     leave();
     await back;
-    follow(id);
+    if (!dialog.open) follow(id);
   }
 
   /* Hands and keys */
@@ -601,7 +657,7 @@ export function mountYours(paintings, swatches, follow) {
     const { chip, hang: at, follow: to } = button.dataset;
     if (button.matches('.yours-close')) leave();
     else if (button.matches('.yours-photo')) picker.click();
-    else if (button.matches('.yours-chart')) { pick(chosen?.hex); find('.yours-photo').focus({ preventScroll: true }); }
+    else if (button.matches('.yours-chart')) pick(chosen?.hex);
     else if (button.matches('.only')) isolate();
     else if (to) {
       // The page listens for its own walls too. This one is spoken for.
@@ -637,6 +693,15 @@ export function mountYours(paintings, swatches, follow) {
   });
   dialog.addEventListener('keydown', event => {
     if (event.target.matches('.code input') && event.key === 'Enter' && !event.isComposing) { event.target.blur(); event.target.focus(); }
+    const { axis } = event.target.dataset;
+    if (axis && !event.metaKey && !event.ctrlKey && !event.altKey && ['PageUp', 'PageDown', 'Home', 'End'].includes(event.key)) {
+      event.preventDefault();
+      find('.picker').classList.remove('by-hand');
+      const next = [...place()], index = axis === 'x' ? 0 : 1;
+      const delta = event.key === 'PageUp' ? -.1 : .1;
+      next[index] = event.key === 'Home' ? 0 : event.key === 'End' ? 1 : between(0, next[index] + delta, 1);
+      return nudge(...next);
+    }
     // Both handles take all four arrows, so one Tab stop is enough to go anywhere.
     const by = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[event.key];
     if (!by || !event.target.dataset.axis || event.metaKey || event.ctrlKey || event.altKey) return;
@@ -645,7 +710,7 @@ export function mountYours(paintings, swatches, follow) {
     const size = event.shiftKey ? .1 : .01;
     nudge(between(0, place()[0] + by[0] * size, 1), between(0, place()[1] + by[1] * size, 1));
   });
-  // Page keys, Home and End, and the gestures of a screen reader, arrive as input.
+  // The gestures of a screen reader arrive as input.
   dialog.addEventListener('input', event => {
     const { axis } = event.target.dataset;
     if (axis) nudge(axis === 'x' ? event.target.value / 100 : place()[0], axis === 'y' ? event.target.value / 100 : place()[1]);
@@ -701,9 +766,11 @@ export function mountYours(paintings, swatches, follow) {
   const brings = event => !within && !busy() && event.dataTransfer?.types.includes('Files');
   const settleDrop = () => { depth = 0; root.classList.remove('atlas-dropping'); };
   document.addEventListener('dragstart', () => { within = true; });
-  document.addEventListener('dragend', () => { within = false; });
+  document.addEventListener('dragend', () => { within = false; settleDrop(); });
+  addEventListener('blur', settleDrop);
+  addEventListener('keydown', event => { if (event.key === 'Escape') settleDrop(); });
   document.addEventListener('dragenter', event => { if (brings(event)) { depth++; root.classList.add('atlas-dropping'); } });
-  document.addEventListener('dragleave', event => { if (brings(event) && --depth <= 0) settleDrop(); });
+  document.addEventListener('dragleave', event => { if (!event.relatedTarget || (brings(event) && --depth <= 0)) settleDrop(); });
   document.addEventListener('dragover', event => {
     if (!brings(event)) return;
     event.preventDefault();

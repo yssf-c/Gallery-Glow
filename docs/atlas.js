@@ -1,10 +1,10 @@
 // Without this file atlas.html still works: every color links to the painting it
 // leads to, further down the page. Here the two walls take over from those links.
-import { closestColor, headline, indexSwatches, seenOn, stepOn, wallHTML, wallStyle } from './atlas-model.js?v=2';
+import { closestColor, headline, indexSwatches, seenOn, stepOn, wallHTML, wallStyle } from './atlas-model.js?v=3';
 import { mountExhibition } from './atlas-exhibition.js?v=1';
 import { mountPrints } from './atlas-prints.js?v=1';
-import { drain as drainSheets, sample, sheetOver } from './atlas-sheet.js?v=1';
-import { mountYours } from './atlas-yours.js?v=1';
+import { drain as drainSheets, sample, sheetOver } from './atlas-sheet.js?v=2';
+import { mountYours } from './atlas-yours.js?v=2';
 
 const root = document.documentElement;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');

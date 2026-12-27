@@ -1,6 +1,6 @@
 // The rules behind "Start with a color of yours". Everything here is arithmetic on
 // bytes and pixels the page already holds, so the tests run it without a browser.
-import { CHROMA_WEIGHT, difference, hexToRgb, INNER, OUTER, rgbToLab } from './atlas-model.js?v=2';
+import { CHROMA_WEIGHT, difference, hexToRgb, INNER, OUTER, rgbToLab } from './atlas-model.js?v=3';
 
 // Paint has to cover this much of a painting before the page says it is there. That
 // is the red coat of Cuyp's rider, but not a stray pixel.
@@ -141,7 +141,10 @@ export function answer(points, lab, least = PRESENT) {
   let best = 0, most = -1;
   for (let i = 0; i < points.length; i += 4) {
     const d = from(i, L, a, b);
-    if (d > near) continue;
+    // A fleck that ran out before there was enough paint to see must
+    // not stand in for a much more distant, common color. At least one
+    // point falls in the final bin. Keep its immediate neighbors too.
+    if (d > near || d + 0.024 < near) continue;
     const weight = points[i + 3] * (1.1 - d / near) ** 3;
     if (weight > most) [best, most] = [i, weight];
   }
@@ -154,7 +157,10 @@ export function answer(points, lab, least = PRESENT) {
     sum += points[i + 3];
   }
   const color = found.map(v => v / sum);
-  return { lab: color, apart: difference(color, lab), away, share };
+  // A headline about similarity requires both the displayed patch and
+  // enough nearby paint. Convert the weighted distance conservatively.
+  const apart = Math.max(difference(color, lab), away / CHROMA_WEIGHT);
+  return { lab: color, apart, away, share };
 }
 // How much of a picture stays when it drains to a color.
 export function amountOf(points, lab) {
@@ -336,14 +342,41 @@ export function inspect(bytes) {
     const brands = text(8, Math.min(64, view.getUint32(0) - 8, size - 8));
     const type = /avi[fs]/.test(brands) ? 'avif' : /hei[cxms]|hev[cx]|mif1|msf1/.test(brands) ? 'heic' : null;
     if (!type) return null;
-    // Large photos are kept in tiles, and each has a size of its own. The whole is the largest.
-    let width = 0, height = 0;
-    for (let i = 8; i < size - 16; i++) {
-      if (bytes[i] !== 0x69 || text(i, 4) !== 'ispe') continue;
-      const w = view.getUint32(i + 8), h = view.getUint32(i + 12);
-      if (w * h > width * height) [width, height] = [w, h];
+    // Spatial extents live in meta/iprp/ipco. Skip compressed image data,
+    // which can contain the same four letters by chance. Stop at the end of
+    // the prefix supplied by read() and ask once for more if needed.
+    let width = 0, height = 0, more = false;
+    const path = ['meta', 'iprp', 'ipco', 'ispe'];
+    function boxes(start, end, depth) {
+      for (let at = start; at + 8 <= end;) {
+        if (at + 8 > size) { more = true; return; }
+        const name = text(at + 4, 4);
+        let length = view.getUint32(at), body = at + 8;
+        if (length === 1) {
+          if (body + 8 > size) { more = true; return; }
+          if (view.getUint32(body)) return; // larger than the entire file limit
+          length = view.getUint32(body + 4);
+          body += 8;
+        } else if (!length) length = end - at;
+        const next = at + length;
+        if (body > next || next > end) return;
+        if (name === path[depth]) {
+          if (name === 'ispe' && next - body === 12) {
+            if (next > size) { more = true; return; }
+            if (view.getUint32(body) === 0) {
+              const w = view.getUint32(body + 4), h = view.getUint32(body + 8);
+              if (w * h > width * height) [width, height] = [w, h];
+            }
+          } else if (name !== 'ispe') {
+            boxes(body + (name === 'meta' ? 4 : 0), next, depth + 1);
+          }
+        }
+        if (depth === 0 && name === 'meta') return;
+        at = next;
+      }
     }
-    return { type, width, height };
+    boxes(0, LIMITS.bytes, 0);
+    return more ? { type, width, height, more } : { type, width, height };
   }
   return bytes[0] === 0xff && bytes[1] === 0xd8 ? inspectJPEG(bytes, view) : null;
 }

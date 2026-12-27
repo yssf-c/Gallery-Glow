@@ -477,6 +477,56 @@ const scenarios = {
     assert.equal(await page.evaluate(() => location.hash), '');
     return page;
   },
+  async 'replacing a picture resets focus and leaves the picker free after Escape'() {
+    const page = await open(packed, still);
+    await page.click('.bring-color');
+    await settled(page);
+    await page.mouse.move(...await spot(page, .25, .25));
+    await page.mouse.down();
+    await page.mouse.move(...await spot(page, .55, .55));
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !document.querySelector('.yours').open && !history.state.yours);
+    await page.mouse.up();
+    await page.goForward();
+    await page.waitForFunction(() => history.state?.yours);
+    await page.click('.bring-color');
+    await settled(page);
+    const prev = await wall(page);
+    await page.mouse.click(...await spot(page, .9, .2));
+    await settled(page);
+    assert.notEqual((await wall(page)).hex, prev.hex);
+    await page.goBack();
+    await page.waitForFunction(() => !document.querySelector('.yours').open);
+    // Closing and reopening in the same turn keeps the new walls.
+    await page.evaluate(() => {
+      document.querySelector('.bring-color').click();
+      document.querySelector('.yours-close').click();
+      document.querySelector('.bring-color').click();
+    });
+    await settled(page);
+    await page.waitForTimeout(100);
+    assert.ok(await page.isVisible('.yours .picker'));
+    await bring(page, await photo('room'));
+    await settled(page);
+    await page.fill('.code input', '#39ff14');
+    await page.keyboard.press('Enter');
+    await page.waitForSelector('.point[hidden]', { state: 'attached' });
+    for (const axis of ['x', 'y']) {
+      assert.match(await page.getAttribute(`[data-axis=${axis}]`, 'aria-valuetext'), /Outside this photo/);
+    }
+    await page.focus('[data-axis=y]');
+    await page.keyboard.press('PageUp');
+    assert.equal(await page.inputValue('[data-axis=y]'), '40');
+    await page.keyboard.press('PageDown');
+    assert.equal(await page.inputValue('[data-axis=y]'), '50');
+    await page.setViewportSize({ width: 390, height: 760 });
+    await page.click('.yours-chart');
+    await settled(page);
+    assert.equal(await page.evaluate(() => document.querySelector('.yours').scrollTop), 0);
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => !history.state?.yours);
+    return page;
+  },
   async 'a color without a photo'() {
     const page = await open(packed, still);
     await page.click('.bring-color');

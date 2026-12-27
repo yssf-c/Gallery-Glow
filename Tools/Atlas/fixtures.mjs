@@ -65,7 +65,14 @@ export const header = {
       box.writeUInt32BE(height, 16);
       return box;
     });
-    return Buffer.concat([type, ...boxes, Buffer.alloc(8)]);
+    const wrap = (name, data) => {
+      const h = Buffer.alloc(8);
+      h.writeUInt32BE(8 + data.length);
+      h.write(name, 4);
+      return Buffer.concat([h, data]);
+    };
+    const props = wrap('iprp', wrap('ipco', Buffer.concat(boxes)));
+    return Buffer.concat([type, wrap('meta', Buffer.concat([Buffer.alloc(4), props]))]);
   },
   // A complete one-bit PNG. Small on disk and, at the right size, enormous in memory.
   png(width, height, { whole = false } = {}) {

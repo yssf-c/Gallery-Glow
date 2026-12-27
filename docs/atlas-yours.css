@@ -137,3 +137,5 @@ body:has(.yours[open]) { overflow: hidden; }
   .yours button, .bring button { border: 1px solid ButtonText; }
   .yours-by label:has(:checked) { outline: 2px solid Highlight; }
 }
+
+.picker:not(.by-hand):has(.point[hidden]):has(input:focus-visible) { outline: 3px solid #fff; outline-offset: 2px; box-shadow: 0 0 0 8px #131311; }
