@@ -2,8 +2,8 @@
 // leads to, further down the page. Here the two walls take over from those links.
 import {
   closestColor, cover, distanceMap, edgeOf, headline, indexSwatches, rgbToLab, seenOn, stepOn, wallHTML, wallStyle, hexToRgb, inkOn
-} from './atlas-model.js?v=1';
-
+} from './atlas-model.js?v=2';
+import { mountExhibition } from './atlas-exhibition.js?v=1';
 import { mountPrints } from './atlas-prints.js?v=1';
 
 const root = document.documentElement;
@@ -24,6 +24,7 @@ const routeBox = document.querySelector('.route');
 let route = [opening];
 let step = stepOn(swatches, route);
 const refreshPrint = mountPrints(() => step);
+const refreshExhibition = mountExhibition(swatches, () => [...route, step.to.id]);
 
 /* One color at a time */
 
@@ -144,6 +145,7 @@ function draw() {
   hang('to', step.to);
   title.textContent = headline(step);
   refreshPrint();
+  refreshExhibition();
   only.style.setProperty('--c', step.from.hex);
   const finished = route.length + 1 >= paintings.length;
   follow.href = `#${ownLink(finished ? opening : step.to.id)}`;

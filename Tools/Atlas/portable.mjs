@@ -16,10 +16,12 @@ const controls = read('atlas-prints.js').replace(
   "new URL('./pigment-worker.js?v=1', import.meta.url)",
   'localWorkerURL',
 ) + '\nconst localWorkerURL = URL.createObjectURL(new Blob([' + JSON.stringify(worker) + '], {type:"text/javascript"}));';
-const atlas = read('atlas.js')
-  .replace('./atlas-prints.js?v=1', () => url(controls))
-  .replace('./atlas-model.js?v=1', () => url(read('atlas-model.js')));
-if (atlas.includes("from './") || controls.includes('import.meta.url') || worker.includes('importScripts(')) {
+// Every module goes inside the one that imports it. A file imported twice becomes
+// the same address both times, so the browser still loads it once.
+const pack = code => code.replace(/from '\.\/([\w-]+\.js)\?v=\d+'/g, (_, name) =>
+  "from '" + url(pack(name === 'atlas-prints.js' ? controls : read(name))) + "'");
+const atlas = pack(read('atlas.js'));
+if (/from ['"]\.\//.test(atlas) || controls.includes('import.meta.url') || worker.includes('importScripts(')) {
   throw new Error('The atlas imports changed. Update portable.mjs before packing it.');
 }
 const base = 'https://yssf-c.github.io/Gallery-Glow/';

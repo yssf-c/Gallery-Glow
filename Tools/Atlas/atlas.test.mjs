@@ -7,6 +7,8 @@ import { arrange, build, jpegSize, publicImages } from './build.mjs';
 import {
   closeLook, closestColor, contrast, cover, distanceMap, edgeOf, findMatch, headline, hexToLab, inkOn, NEAR, OUTER, stepOn
 } from '../../docs/atlas-model.js';
+import { fileName, lede, moveWork, roomCSS, roomFile, summaryOf, titleOf } from '../../docs/atlas-room.js';
+import { POSTER, posterLayout, wrap } from '../../docs/atlas-poster.js';
 
 const { paintings, swatches, words, files } = build();
 const page = files.get('docs/atlas.html');
@@ -135,4 +137,73 @@ test('close looks stay inside the painting and never enlarge past the web image'
     assert.ok(detail.y > box.top && detail.y < box.top + box.height, title);
     assert.ok(image.width / width >= 619, `${title} would be blurred`);
   }
+});
+
+const route = count => {
+  const ids = [words.opening];
+  for (let step; ids.length < count && (step = stepOn(swatches, ids));) ids.push(step.to.id);
+  return ids.map(id => swatches.get(id));
+};
+
+test('an exhibition is described by what hangs in it', () => {
+  const works = route(3);
+  const years = works.map(({ painting }) => painting.year);
+  const from = `${Math.min(...years)} to ${Math.max(...years)}`;
+  assert.equal(titleOf('  ', works), 'Three paintings');
+  assert.equal(summaryOf('  ', works), from);
+  assert.equal(titleOf(' Gold ', works), 'Gold');
+  assert.equal(summaryOf('Gold', works), `Three paintings, ${from}`);
+  assert.equal(lede(works), `Three paintings, ${from}. Each hangs on a color of its own.`);
+  assert.equal(lede(works.slice(0, 1)), 'One painting, 1485. It hangs on a color of its own.');
+  assert.deepEqual(moveWork(['a', 'b', 'c'], 0, 2), ['b', 'c', 'a']);
+  assert.deepEqual(moveWork(['a', 'b', 'c'], 2, 0), ['c', 'a', 'b']);
+  assert.deepEqual(moveWork(['a', 'b'], 0, 5), ['a', 'b']);
+});
+
+test('a saved exhibition gets a safe file name in any language', () => {
+  assert.equal(fileName('Green light, late'), 'Green-light-late');
+  assert.equal(fileName('../../etc/passwd'), 'etc-passwd');
+  assert.equal(fileName('夜の青'), '夜の青');
+  assert.equal(fileName('ألوان المساء'), 'ألوان-المساء');
+  assert.equal(fileName(' ?!* '), 'My-exhibition');
+});
+
+test('a saved room is one inert page that needs nothing else', () => {
+  const works = route(5);
+  const file = roomFile({ title: '<img src=x onerror=alert(1)> & "you"', works, notes: () => 'A <small> thing', source: () => 'data:image/jpeg;base64,AAAA' });
+  assert.ok(file.includes('<h1 dir="auto" style="--fit:'));
+  assert.ok(file.includes('&lt;img src=x onerror=alert(1)&gt; &amp; &quot;you&quot;</h1>'));
+  assert.ok(file.includes('A &lt;small&gt; thing'));
+  assert.match(file, /Content-Security-Policy" content="default-src 'none'; img-src data:; style-src 'unsafe-inline'/);
+  assert.ok(!/<script|<link|<iframe|url\(|@import/i.test(file));
+  assert.ok(!/url\(|@import|<\//.test(roomCSS));
+  assert.equal(file.match(/<article class="bay"/g).length, works.length);
+  for (const [, to] of file.matchAll(/href="#([^"]+)"/g)) assert.ok(file.includes(` id="${to}"`), to);
+  for (const { painting } of works) assert.ok(file.includes(`alt="${painting.alt.replaceAll('&', '&amp;')}"`), painting.title);
+});
+
+test('every poster fits its sheet, from one painting to all of them', () => {
+  // Wider than any real letter in these faces, so the page can only be kinder.
+  const measure = (text, size, weight, tracking) => [...text].length * size * (.6 + tracking);
+  for (const title of ['', 'Gold', 'Things my grandmother would have liked to have in the hall', 'Donaudampfschifffahrtsgesellschaft', '夜'.repeat(60)]) {
+    for (let count = 1; count <= paintings.length; count++) {
+      const works = route(count);
+      const { head, lines, size, bands, band } = posterLayout({ title, works }, measure);
+      const label = `${title || 'no name'}, ${count}`;
+      assert.ok(lines.every(line => measure(line, size, 600, -.058) <= POSTER.width - 300), label);
+      assert.equal(lines.join('').replaceAll(' ', ''), titleOf(title, works).replaceAll(' ', ''), 'nothing in the name is lost');
+      assert.ok(head < POSTER.height / 2, label);
+      assert.ok(Math.abs(bands.at(-1).top + band - (POSTER.height - 170)) < 1, label);
+      bands.forEach(({ top, picture, words, small, nameSize, smallSize, column }, i) => {
+        assert.ok(picture.y >= top && picture.y + picture.height <= top + band, label);
+        assert.ok(words.length * nameSize * 1.08 + small.length * smallSize * 1.42 <= band, `${label}: ${words}`);
+        assert.ok(column > 700, label);
+        const { width, height } = works[i].painting.image;
+        assert.ok(picture.width / width < 3.5, `${label}: stretched ${picture.width / width}`);
+        assert.ok(Math.abs(picture.width / picture.height - width / height) < .03, `${label}: keeps its shape`);
+      });
+    }
+  }
+  assert.deepEqual(wrap('one two three', 7, text => text.length), ['one two', 'three']);
+  assert.deepEqual(wrap('abcdefgh', 3, text => text.length), ['abc', 'def', 'gh']);
 });

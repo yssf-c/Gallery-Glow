@@ -55,7 +55,7 @@
 .wall-caption a { font-weight: 600; text-decoration-thickness: 1px; }
 .wall a:hover { text-decoration-color: currentColor; }
 .wall-caption a:focus-visible { outline-color: var(--on); }
-.follow { position: absolute; z-index: 2; left: 50%; bottom: 0; width: max-content; padding-left: 26px; gap: 26px; transform: translate(-50%, 50%); box-shadow: 0 10px 26px -8px rgb(0 0 0 / 45%); }
+.follow { position: absolute; z-index: 2; left: 50%; bottom: 0; width: max-content; max-width: calc(100vw - 20px); padding-left: 26px; gap: 26px; transform: translate(-50%, 50%); box-shadow: 0 10px 26px -8px rgb(0 0 0 / 45%); }
 .follow:hover { box-shadow: 0 14px 30px -8px rgb(0 0 0 / 55%); }
 .follow:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; box-shadow: 0 0 0 3px var(--paper); }
 .follow .arrow { font-size: 22px; transition: transform .25s ease; }
@@ -67,7 +67,7 @@
 .route { margin-top: 34px; }
 .route[hidden] { display: none; }
 .route h3 { font-size: 17px; font-weight: 600; letter-spacing: -.02em; margin: 0 0 14px; }
-.route ol { display: flex; overflow-x: auto; }
+.route ol { position: relative; display: flex; overflow-x: auto; }
 .route li { flex: 1 0 64px; }
 .route li a { display: flex; align-items: flex-end; height: 76px; padding: 10px; font-size: 13px; text-decoration: none; }
 .route li a:hover { text-decoration: underline; }

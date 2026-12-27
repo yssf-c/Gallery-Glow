@@ -142,7 +142,9 @@ export function closeLook({ x, y, zoom }, { width, height }, shape = 16 / 9, sha
   };
 }
 
-const escape = text => String(text).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+const words = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
+export const spell = n => words[n] ?? (n < 30 ? `Twenty${n % 10 ? `-${words[n % 10].toLowerCase()}` : ''}` : String(n));
+export const escape = text => String(text).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const paint = hex => `--c:${hex};--on:${inkOn(hex)}`;
 
 export function pictureHTML(painting, { lazy = false, sizes } = {}) {

@@ -72,6 +72,30 @@ The small preview renders on the page. A worker produces the full-size PNG.
 Changing an option or closing the dialog cancels that job. Browsers without
 worker rendering use an ordinary canvas and may pause briefly on save.
 
+## Your exhibition
+
+**Hang an exhibition**, beside the wallpaper maker, hangs every painting met on the
+current route, each on the color that led to it. Nobody has to collect anything:
+the route is the collection. Once a visitor names, moves, recolors or takes down a
+painting the exhibition is theirs, and paintings found later wait under "Also found
+on the way" until they are hung.
+
+- `docs/atlas-room.js` holds the room. Its markup and CSS are the same on the page
+  and in the saved file, and it runs without scripts. Walls turn with
+  a CSS view timeline. In a browser without one, or when less motion is asked for,
+  they slide past in a straight line.
+- `docs/atlas-exhibition.js` opens the room, moves through it and arranges it.
+- `docs/atlas-poster.js` lays out and draws the poster.
+
+Two things can be taken home, both made on the device. The poster is a 2480 × 3508
+PNG (A4 at 300 dpi). The room is one HTML file with its pictures inside, a policy
+that blocks every request, and no script. It keeps the alt text, works from the
+keyboard and prints one wall to a page.
+
+The exhibition lives in the tab's memory. Nothing is written to storage, so a
+reload empties it and the page says to save the room. Seventeen of the pictures
+are only 320 px wide, which is why they hang small on large walls.
+
 To carry the atlas on a laptop without a connection, run the following from
 the repository root. Open the resulting HTML file in a modern browser. Only
 the links to other pages, museums and the App Store require a connection.
@@ -91,4 +115,12 @@ variation to resume from that number.
 ```sh
 node Tools/Atlas/wallpaper-smoke.mjs output/Follow-a-color.html
 node Tools/Atlas/proof.mjs output/Follow-a-color.html 1
+```
+
+`exhibition-smoke.mjs` visits the room on the served page and in the single file.
+It saves both keepsakes with the connection off, then opens the saved room with
+scripts off. `ONLY="part of a name"` runs some of its scenarios.
+
+```sh
+node Tools/Atlas/exhibition-smoke.mjs output/Follow-a-color.html [folder for proofs]
 ```

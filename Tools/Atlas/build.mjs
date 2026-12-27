@@ -10,7 +10,7 @@ import { dirname, join, relative } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { readCatalog, root } from '../Anatomy/catalog.mjs';
 import {
-  closeLook, contrast, difference, findMatch, headline, indexSwatches, inkOn, pictureHTML, wallHTML, wallStyle
+  closeLook, contrast, difference, escape, findMatch, headline, indexSwatches, inkOn, pictureHTML, spell, wallHTML, wallStyle
 } from '../../docs/atlas-model.js';
 
 const read = name => readFileSync(join(root, name), 'utf8');
@@ -137,11 +137,8 @@ export function arrange(swatches, columns, steps = 900_000) {
   return cells.map(i => list[i].id);
 }
 
-const escape = text => String(text).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 const percent = value => `${+(value * 100).toFixed(2)}%`;
 const APP = 'https://apps.apple.com/app/id6779811163';
-const words = ['Zero', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
-const spell = n => words[n] ?? (n < 30 ? `Twenty${n % 10 ? `-${words[n % 10].toLowerCase()}` : ''}` : String(n));
 
 export function buildPage({ paintings, swatches, words }) {
   const leadsTo = id => findMatch(swatches, swatches.get(id)).to.id;
@@ -227,10 +224,11 @@ export function buildPage({ paintings, swatches, words }) {
   <link rel="apple-touch-icon" href="apple-touch-icon.png?v=5" sizes="180x180">
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="theme.css?v=3">
-  <link rel="stylesheet" href="atlas.css?v=1">
+  <link rel="stylesheet" href="atlas.css?v=2">
   <link rel="stylesheet" href="atlas-prints.css?v=1">
+  <link rel="stylesheet" href="atlas-exhibition.css?v=1">
   <script defer src="pigment-print.js?v=1"></script>
-  <script type="module" src="atlas.js?v=2"></script>
+  <script type="module" src="atlas.js?v=3"></script>
 </head>
 <body class="atlas-page">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -262,7 +260,10 @@ ${wall('to', opening.to)}
       </div>
       <div class="shell stage-foot">
         <p class="hint" hidden>Or touch any part of either painting to follow the color you find there.</p>
-        <button class="make-print" type="button" hidden><span aria-hidden="true"></span>Make a wallpaper</button>
+        <div class="makers">
+          <button class="make-show" type="button" hidden><span aria-hidden="true"></span><b>Hang an exhibition</b></button>
+          <button class="make-print" type="button" hidden><span aria-hidden="true"></span>Make a wallpaper</button>
+        </div>
         <a href="#colors">Back to all ${swatches.size} colors</a>
         <div class="route" hidden>
           <h3>Your route</h3>
@@ -337,6 +338,30 @@ ${plates}
         <p role="status">Made on this device.</p>
       </div>
     </div>
+  </dialog>
+  <dialog class="show" aria-label="Your exhibition">
+    <div class="show-top">
+      <button type="button" class="show-arrange" aria-expanded="false">Arrange</button>
+      <button type="button" class="show-close" aria-label="Leave the exhibition">×</button>
+    </div>
+    <div class="room" tabindex="0" role="group" aria-label="The room. Move with the arrow keys"></div>
+    <div class="show-walk">
+      <button type="button" class="show-back" aria-label="Previous wall">←</button>
+      <input type="range" min="0" step="any" value="0" aria-label="Walk through the exhibition">
+      <button type="button" class="show-next" aria-label="Next wall">→</button>
+    </div>
+    <div class="show-arranging" hidden>
+      <div class="arranging-head">
+        <h2 tabindex="-1">Arrange your exhibition.</h2>
+        <p>Drag a painting to move it, or use the arrows. The four colors beside it are its own: choose one for its wall.</p>
+      </div>
+      <ol class="works"></ol>
+      <section class="also" aria-labelledby="also-title">
+        <h3 id="also-title">Also found on the way</h3>
+        <ul></ul>
+      </section>
+    </div>
+    <p class="unseen" role="status"></p>
   </dialog>
   <script type="application/json" id="atlas-data">${data}</script>
 </body>
