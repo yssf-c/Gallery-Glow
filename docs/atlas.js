@@ -4,6 +4,8 @@ import {
   closestColor, cover, distanceMap, edgeOf, headline, indexSwatches, rgbToLab, seenOn, stepOn, wallHTML, wallStyle, hexToRgb, inkOn
 } from './atlas-model.js?v=1';
 
+import { mountPrints } from './atlas-prints.js?v=1';
+
 const root = document.documentElement;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const narrow = matchMedia('(max-width: 760px)');
@@ -21,6 +23,7 @@ const routeBox = document.querySelector('.route');
 
 let route = [opening];
 let step = stepOn(swatches, route);
+const refreshPrint = mountPrints(() => step);
 
 /* One color at a time */
 
@@ -140,6 +143,7 @@ function draw() {
   hang('from', step.from);
   hang('to', step.to);
   title.textContent = headline(step);
+  refreshPrint();
   only.style.setProperty('--c', step.from.hex);
   const finished = route.length + 1 >= paintings.length;
   follow.href = `#${ownLink(finished ? opening : step.to.id)}`;
@@ -340,7 +344,7 @@ field.addEventListener('keydown', event => {
 async function wave() {
   await Promise.all(paintings.map(({ id }) => {
     const image = new Image();
-    image.src = `assets/atlas/${id}.jpg`;
+    image.src = document.getElementById(id).querySelector(".strip img").src;
     return image.decode().catch(() => {});
   }));
   field.classList.add('has-paint');

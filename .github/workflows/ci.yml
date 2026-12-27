@@ -34,7 +34,7 @@ jobs:
       - name: Validate GitHub Actions workflows
         run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 -color
       - name: Interactive diagram and color atlas regression tests
-        run: node --test Tools/Anatomy/model.test.mjs Tools/Atlas/atlas.test.mjs
+        run: node --test Tools/Anatomy/model.test.mjs Tools/Atlas/atlas.test.mjs Tools/Atlas/print.test.mjs
       - name: Validate website links and app assets
         run: python3 Tools/Release/validate.py
       - name: Check JavaScript syntax

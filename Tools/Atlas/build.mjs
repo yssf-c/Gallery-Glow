@@ -228,7 +228,9 @@ export function buildPage({ paintings, swatches, words }) {
   <link rel="stylesheet" href="style.css">
   <link rel="stylesheet" href="theme.css?v=3">
   <link rel="stylesheet" href="atlas.css?v=1">
-  <script type="module" src="atlas.js?v=1"></script>
+  <link rel="stylesheet" href="atlas-prints.css?v=1">
+  <script defer src="pigment-print.js?v=1"></script>
+  <script type="module" src="atlas.js?v=2"></script>
 </head>
 <body class="atlas-page">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -260,6 +262,7 @@ ${wall('to', opening.to)}
       </div>
       <div class="shell stage-foot">
         <p class="hint" hidden>Or touch any part of either painting to follow the color you find there.</p>
+        <button class="make-print" type="button" hidden><span aria-hidden="true"></span>Make a wallpaper</button>
         <a href="#colors">Back to all ${swatches.size} colors</a>
         <div class="route" hidden>
           <h3>Your route</h3>
@@ -314,6 +317,27 @@ ${plates}
   <div class="shell">
     <footer class="site-footer"><p>© 2026 Youssef Chouay</p><nav aria-label="Footer"><a href="${APP}">App Store</a><a href="support.html">Support</a><a href="privacy.html">Privacy</a><a href="https://youssefchouay.com">Contact</a></nav></footer>
   </div>
+  <dialog class="print-room" aria-labelledby="print-title">
+    <div class="print-layout">
+      <form method="dialog"><button class="print-close" aria-label="Close wallpaper maker">×</button></form>
+      <div class="print-wall">
+        <canvas aria-label="Wallpaper preview" role="img"></canvas>
+        <div class="edition">
+          <button type="button" aria-label="Previous variation">←</button>
+          <output aria-live="polite"></output>
+          <button type="button" aria-label="Next variation">→</button>
+        </div>
+      </div>
+      <div class="print-tools">
+        <h2 id="print-title">Make a wallpaper.</h2>
+        <fieldset id="print-palette"><legend>Colors from</legend></fieldset>
+        <fieldset id="print-technique"><legend>Technique</legend></fieldset>
+        <fieldset id="print-shape"><legend>Screen</legend></fieldset>
+        <button type="button" class="print-save">Save PNG</button>
+        <p role="status">Made on this device.</p>
+      </div>
+    </div>
+  </dialog>
   <script type="application/json" id="atlas-data">${data}</script>
 </body>
 </html>

@@ -59,3 +59,36 @@ button, quick repeated choices and widths from 320 to 2200 px.
 PLAYWRIGHT=/path/to/playwright/index.mjs CHROME=/path/to/chrome \
   node Tools/Atlas/smoke.mjs [folder for screenshots]
 ```
+
+## Wallpaper maker
+
+Choose **Make a wallpaper** below a pair of paintings. Either painting contributes
+four measured colors. Pick Woodblock, Light Veil or Marbled, then use the arrows
+to explore 99 compositions. Each variation has the same seed on the phone,
+desktop and square formats. The screen changes the framing. Exports are
+1440 × 3120, 3840 × 2160 or 2160 × 2160 pixel PNGs made locally.
+
+The small preview renders on the page. A worker produces the full-size PNG.
+Changing an option or closing the dialog cancels that job. Browsers without
+worker rendering use an ordinary canvas and may pause briefly on save.
+
+To carry the atlas on a laptop without a connection, run the following from
+the repository root. Open the resulting HTML file in a modern browser. Only
+the links to other pages, museums and the App Store require a connection.
+
+```sh
+node Tools/Atlas/portable.mjs
+node --test Tools/Atlas/atlas.test.mjs Tools/Atlas/print.test.mjs
+```
+
+With the same Playwright and Chrome environment variables as the smoke test,
+the following commands exercise real downloads and compare the exported PNGs
+with their previews. The last command checks one variation of every painting,
+size and style. Increase the final argument to 99 for the full collection.
+That can take several hours on a single core. Pass an additional starting
+variation to resume from that number.
+
+```sh
+node Tools/Atlas/wallpaper-smoke.mjs output/Follow-a-color.html
+node Tools/Atlas/proof.mjs output/Follow-a-color.html 1
+```

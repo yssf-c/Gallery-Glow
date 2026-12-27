@@ -93,6 +93,33 @@ const scenarios = {
     assert.equal(await page.locator('.route').isVisible(), false);
     return page;
   },
+  async 'wallpapers follow the pair and render off the main thread'() {
+    const page = await open('atlas.html#follow=nighthawks-3', { reducedMotion: 'reduce' });
+    await until(page, 'nighthawks-3');
+    const openRoom = page.getByRole('button',{name:'Make a wallpaper'});
+    await openRoom.click();
+    assert.match(await page.locator('#print-palette label').first().innerText(), /Nighthawks/);
+    await page.locator('#print-technique [value="marbled"]').check();
+    await page.locator('#print-shape [value="square"]').check();
+    const spawned = page.waitForEvent('worker');
+    const received = page.waitForEvent('download',{timeout:45000});
+    await page.click('.print-save');
+    const worker = await spawned;
+    assert.match(worker.url(), /pigment-worker\.js/);
+    const download = await received;
+    assert.equal(download.suggestedFilename(), 'Gallery-Glow-nighthawks-marbled-1-square.png');
+    const bytes = await readFile(await download.path());
+    assert.deepEqual([bytes.readUInt32BE(16),bytes.readUInt32BE(20)], [2160,2160]);
+    await page.keyboard.press('Escape');
+    await page.locator('.print-room').waitFor({state:'hidden'});
+    await page.click('.follow');
+    await until(page, 'cliffs-at-pourville-3');
+    await openRoom.click();
+    assert.match(await page.locator('#print-palette label').first().innerText(), /Cliffs at Pourville/);
+    await page.click('.print-close');
+    await page.locator('.print-room').waitFor({state:'hidden'});
+    return page;
+  },
   async 'opening pair and the toggle'() {
     const page = await open();
     await page.evaluate(() => document.querySelector('.stage').scrollIntoView({ behavior: 'instant' }));
