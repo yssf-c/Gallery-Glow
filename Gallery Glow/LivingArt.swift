@@ -1,5 +1,6 @@
 import Foundation
 import Metal
+import QuartzCore
 import SwiftUI
 import UIKit
 
@@ -86,18 +87,24 @@ struct PaintingMotion: ViewModifier {
 // starts at zero strength with the selected weather, even on frame one.
 private struct ActivePaintingMotion: ViewModifier {
     let art: LivingArt
-    @State private var start = Date()
-    @State private var transition: WeatherTransition?
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var clock = PaintingClock(startingAt: CACurrentMediaTime())
+    @State private var transition: WeatherTransition
+
+    init(art: LivingArt) {
+        self.art = art
+        _transition = State(initialValue: WeatherTransition(art.weather))
+    }
 
     func body(content: Content) -> some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30)) { tick in
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: scenePhase != .active)) { tick in
             let date = tick.date
             // Keep single-precision shader inputs stable even after days on display.
-            let elapsed = max(0, date.timeIntervalSince(start))
+            let elapsed = clock.elapsed(at: CACurrentMediaTime())
             let seconds = elapsed.truncatingRemainder(dividingBy: 200 * Double.pi)
             let fade = Float(min(1, elapsed * 2))
             let r = art.recipe
-            let light = transition?.sample(at: date) ?? WeatherFrame(art.weather, at: date)
+            let light = transition.sample(at: date, time: elapsed)
             content.layerEffect(
                 ShaderLibrary.livingGallery(
                     .boundingRect, .image(art.mask),
@@ -108,10 +115,11 @@ private struct ActivePaintingMotion: ViewModifier {
                 maxSampleOffset: CGSize(width: 14, height: 14)
             )
         }
-        .onChange(of: art.weather) { old, new in
-            var next = transition ?? WeatherTransition(old)
-            next.move(to: new, at: Date())
-            transition = next
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            clock.setActive(phase == .active, at: CACurrentMediaTime())
+        }
+        .onChange(of: art.weather) { _, new in
+            transition.move(to: new, at: Date(), time: clock.elapsed(at: CACurrentMediaTime()))
         }
     }
 }

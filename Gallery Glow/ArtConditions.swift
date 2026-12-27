@@ -89,28 +89,50 @@ nonisolated struct WeatherFrame: Equatable, Sendable {
     }
 }
 
+/// Only the sun follows the civil clock. Drive animation with monotonic
+/// seconds, excluding time spent in Siri or another system overlay.
+nonisolated struct PaintingClock: Sendable {
+    private var start: TimeInterval
+    private var pause: TimeInterval?
+
+    init(startingAt time: TimeInterval) { start = time }
+
+    func elapsed(at time: TimeInterval) -> TimeInterval {
+        max(0, (pause ?? time) - start)
+    }
+
+    mutating func setActive(_ active: Bool, at time: TimeInterval) {
+        if active, let pause {
+            start += max(0, time - pause)
+            self.pause = nil
+        } else if !active, pause == nil {
+            pause = time
+        }
+    }
+}
+
 nonisolated struct WeatherTransition: Sendable {
     static let duration: TimeInterval = 1.25
     private var target: ArtConditions
     private var origin: WeatherFrame?
-    private var started = Date.distantPast
+    private var started: TimeInterval = 0
 
     init(_ conditions: ArtConditions) {
         target = conditions
     }
 
-    mutating func move(to conditions: ArtConditions, at date: Date, calendar: Calendar = .current) {
+    mutating func move(to conditions: ArtConditions, at date: Date, time: TimeInterval, calendar: Calendar = .current) {
         guard conditions != target else { return }
         // A second remote press can arrive mid-fade. Depart from the frame
         // actually on screen, even if we never reached the old destination.
-        origin = sample(at: date, calendar: calendar)
-        started = date
+        origin = sample(at: date, time: time, calendar: calendar)
+        started = time
         target = conditions
     }
 
-    func sample(at date: Date, calendar: Calendar = .current) -> WeatherFrame {
+    func sample(at date: Date, time: TimeInterval, calendar: Calendar = .current) -> WeatherFrame {
         var frame = WeatherFrame(target, at: date, calendar: calendar)
-        let elapsed = date.timeIntervalSince(started)
+        let elapsed = time - started
         guard let origin, elapsed < Self.duration else { return frame }
         let amount = Float(max(0, elapsed) / Self.duration)
         func mix(_ a: Float, _ b: Float) -> Float { a + amount * (b - a) }

@@ -49,7 +49,7 @@ struct ScreensaverView: View {
     private var wantsMotion: Bool { wantsMask && scenePhase == .active }
 
     private var motion: LivingArt? {
-        guard wantsMotion, maskID == painting.id, let recipe, let flow else { return nil }
+        guard wantsMask, maskID == painting.id, let recipe, let flow else { return nil }
         return LivingArt(recipe: recipe, mask: flow, weather: weather.conditions(local.conditions))
     }
 
@@ -128,8 +128,8 @@ struct ScreensaverView: View {
             .task(id: wantsMask ? painting.id : nil) { await prepareMotion() }
             .onChange(of: weather == .local, initial: true) { _, enabled in local.selectLocal(enabled) }
             .onDisappear { local.selectLocal(false) }
-            .task(id: motion != nil && weather == .local ? local.revision : nil) {
-                if motion != nil && weather == .local { await local.refresh() }
+            .task(id: wantsMotion && motion != nil && weather == .local ? local.revision : nil) {
+                if wantsMotion && motion != nil && weather == .local { await local.refresh() }
             }
             .onChange(of: painting.id) { _, _ in controlsID = UUID() }
             .onChange(of: local.status) { _, _ in controlsID = UUID() }
