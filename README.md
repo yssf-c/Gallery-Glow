@@ -15,6 +15,18 @@ SwiftUI · tvOS 18+ · Light and dark appearance · Apple TV Top Shelf · StoreK
 
 ![The current Apple TV app](docs/assets/gallery-home.jpg)
 
+## Viewing timer
+
+Choose **Timer** at the top of the gallery and pick 15 minutes, 30 minutes,
+1 hour or 2 hours. It starts when the next painting, exhibition or ambient
+scene opens. Browsing and checkout take no time off it. The timer keeps
+running while an exhibition is paused or you look closer at a detail.
+
+When the time is up, Gallery Glow returns to the gallery and Apple TV can
+resume its normal idle behavior. The timer is good for one viewing. Leaving
+early clears it. To change your mind before starting, select the time in the
+header and choose **Turn off timer**.
+
 ## Exhibitions
 
 The Lifetime pass includes four looping exhibitions. **After the sun** follows
@@ -66,6 +78,12 @@ The page is static, works without scripts, and only uses images the website
 already published. See [Tools/Atlas](Tools/Atlas/README.md) to regenerate it.
 
 ## Run and test
+
+On Linux or macOS with Swift 6.2 or newer, `bash Tools/test-core.sh` checks
+the catalog, exhibition controls, viewing timer and lighting transitions
+without launching a simulator. To check a timer against the real clock, run
+`swiftc 'Gallery Glow/ViewingTimer.swift' Tools/TimerWalk.swift -o /tmp/TimerWalk`
+and then `/tmp/TimerWalk 15`. This takes 15 minutes.
 
 Open `Gallery Glow.xcodeproj` in a current Xcode with the tvOS platform and
 Metal toolchain (`xcodebuild -downloadComponent MetalToolchain` on Xcode 26+)

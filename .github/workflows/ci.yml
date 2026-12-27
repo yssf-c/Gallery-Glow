@@ -33,13 +33,15 @@ jobs:
           node-version: '22'
       - name: Validate GitHub Actions workflows
         run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 -color
-      - name: Interactive diagram regression tests
-        run: node --test Tools/Anatomy/model.test.mjs
+      - name: Interactive diagram and color atlas regression tests
+        run: node --test Tools/Anatomy/model.test.mjs Tools/Atlas/atlas.test.mjs
       - name: Validate website links and app assets
         run: python3 Tools/Release/validate.py
       - name: Check JavaScript syntax
         run: |
           node --check docs/theme.js
+          node --check docs/atlas.js
+          node --check docs/atlas-model.js
           node --check Tools/Anatomy/live.js
       - name: Check whitespace
         run: git diff --check HEAD^ HEAD
