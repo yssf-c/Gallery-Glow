@@ -19,7 +19,21 @@ final class GallerySession {
         }
     }
 
-    var selection: Selection?
+    var timer = ViewingTimer()
+    var selection: Selection? {
+        didSet {
+            if selection == nil { timer.end() }
+            else { timer.begin() }
+        }
+    }
+
+    func waitForViewingTimer(_ run: ViewingTimer.Run?) async {
+        guard let run else { return }
+        do { try await run.wait() } catch { return }
+        guard selection != nil, timer.isDue(run) else { return }
+        dismissPresentation()
+    }
+
     var linkError = false
     let purchases: PurchaseManager
     private(set) var pendingSelection: Selection?

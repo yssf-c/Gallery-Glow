@@ -61,7 +61,11 @@ private struct GalleryPresentation: ViewModifier {
             )) {
                 Group {
                     if let selection = session.selection {
-                        ScreensaverPresentation(selection: selection).id(selection.id)
+                        ScreensaverPresentation(selection: selection)
+                            .id(selection.id)
+                            .task(id: session.timer.run) { [run = session.timer.run] in
+                                await session.waitForViewingTimer(run)
+                            }
                     } else {
                         PaywallView(purchases: session.purchases, painting: paywallPainting,
                                     onClose: session.dismissPresentation)
@@ -178,6 +182,7 @@ private struct GalleryMasthead: View {
             HStack {
                 GalleryEyebrow("Your private art collection")
                 Spacer()
+                ViewingTimerButton()
                 LifetimePassButton()
             }
             HStack(alignment: .bottom, spacing: 50) {
@@ -197,6 +202,36 @@ private struct GalleryMasthead: View {
             }
         }
         .padding(.horizontal, 64)
+    }
+}
+
+private struct ViewingTimerButton: View {
+    @Environment(GallerySession.self) private var session
+    @State private var choosing = false
+
+    var body: some View {
+        Button { choosing = true } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "timer")
+                Text(session.timer.next?.label ?? "Timer")
+            }
+            .font(.system(size: 20, weight: .medium))
+        }
+        .buttonStyle(GalleryButtonStyle())
+        .accessibilityIdentifier("viewing-timer")
+        .accessibilityLabel("Viewing timer")
+        .accessibilityValue(session.timer.next?.label ?? "Off")
+        .confirmationDialog("Viewing timer", isPresented: $choosing, titleVisibility: .visible) {
+            ForEach(ViewingTimer.Length.allCases, id: \.rawValue) { length in
+                Button(length.label) { session.timer.next = length }
+            }
+            if session.timer.next != nil {
+                Button("Turn off timer") { session.timer.next = nil }
+            }
+            Button("Cancel", role: .cancel) { }
+        } message: {
+            Text("Return to the gallery after your next full-screen viewing. The timer starts when the art opens and runs just once.")
+        }
     }
 }
 
