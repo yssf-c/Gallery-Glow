@@ -395,7 +395,7 @@ export function build() {
   return { ...atlas, files };
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (import.meta.main ?? (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href)) {
   const { files, paintings, swatches } = build();
   const stale = [...files].filter(([name, content]) => !existsSync(join(root, name)) || !readFileSync(join(root, name)).equals(Buffer.from(content))).map(([name]) => name);
   const extra = existsSync(join(root, IMAGES)) ? readdirSync(join(root, IMAGES)).map(name => `${IMAGES}/${name}`).filter(name => !files.has(name)) : [];

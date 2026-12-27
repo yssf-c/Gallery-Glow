@@ -124,3 +124,28 @@ scripts off. `ONLY="part of a name"` runs some of its scenarios.
 ```sh
 node Tools/Atlas/exhibition-smoke.mjs output/Follow-a-color.html [folder for proofs]
 ```
+
+## A larger edition for your own screen
+
+The usual portable edition keeps the same images as the public site. For a
+projector or a large display, build a local copy with the app's existing
+`-hero.jpg` pictures. This includes a larger JPEG for every painting and also
+uses those files when saving a room or a poster. The gallery works offline.
+Keep this edition and its exports outside the public website.
+
+```sh
+node Tools/Atlas/portable.mjs --large
+```
+
+Open `artifacts/Follow-a-color-large.html`. The larger edition takes about
+17 MB and uses more memory when all 21 works are on the walls.
+
+To check printing with Chromium and Poppler, use the Playwright and Chrome
+paths above. This exercises one complete route. Append 84 to test every
+starting color, each with a fresh room, A4 and US Letter, and no network or
+scripts in the saved room. It checks the decoded picture dimensions and
+every printed title, artist, color and viewing note.
+
+```sh
+node Tools/Atlas/room-proof.mjs artifacts/Follow-a-color-large.html
+```
