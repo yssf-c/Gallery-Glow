@@ -86,6 +86,7 @@ private struct GalleryPresentation: ViewModifier {
     private var paywallPainting: Painting {
         if case .exhibition(let show) = session.pendingSelection { return show.stops[0].painting }
         if case .painting(let painting) = session.pendingSelection { return painting }
+        // Naming a painting from the casebook would give an answer away.
         return PaintingData.shared.painting(named: "Botticelli/Birth_of_Venus") ?? paintingOfTheDay
     }
 }
@@ -159,6 +160,7 @@ private struct GalleryHomeScrollView: View {
                 GalleryMasthead()
                 PaintingOfTheDaySection(painting: paintingOfTheDay)
                 RecentlyUsedSection()
+                MysterySection(paintingOfTheDay: paintingOfTheDay)
                 ExhibitionsSection()
                 DirectorsCutSection(paintings: PaintingData.shared.directorsCut)
                 ArtistsSection(artists: PaintingData.shared.artists)
@@ -327,6 +329,8 @@ struct RecentlyUsedSection: View {
                                     case .painting(let painting): DirectorsCutCard(painting: painting)
                                     case .exhibition(let show): ExhibitionCard(exhibition: show)
                                     case .gradient(let palette): GradientCard(palette: palette)
+                                    // Never recorded. See `recordAsRecent`.
+                                    case .casebook: EmptyView()
                                     }
                                 }
                                 .frame(width: 400)

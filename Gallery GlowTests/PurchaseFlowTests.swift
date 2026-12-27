@@ -68,6 +68,36 @@ struct PurchaseFlowTests {
         #expect(GallerySession.selection(kind: "exhibition", identifier: "unknown") == nil)
     }
 
+    @Test func onlyTodaysDetailIsFreeAndTheCasebookNeedsLifetime() async throws {
+        let store = TestLifetimeStore()
+        let manager = PurchaseManager(store: store)
+        await manager.prepare()
+        let session = GallerySession(purchases: manager)
+        let today = try #require(Casebook.today())
+        session.open(URL(string: "galleryglow://casebook/today")!)
+        #expect(session.selection == .casebook(today))
+        #expect(!session.isStorePresented)
+        session.dismissPresentation()
+
+        // A detail of any other painting is not free, whatever it is called.
+        let other = try #require(Mystery.all.first { $0.painting != session.freePainting.id })
+        session.present(.casebook(Casebook(id: "today", title: "Not today", mysteries: [other])))
+        #expect(session.selection == nil && session.isStorePresented)
+        session.dismissPresentation()
+
+        session.open(URL(string: "galleryglow://casebook/all")!)
+        #expect(session.selection == nil && session.isStorePresented)
+        #expect(session.pendingSelection == .casebook(.all))
+        await manager.purchase()
+        session.reconcileAccess()
+        #expect(session.selection == .casebook(.all))
+        store.continuation.yield(.locked)
+        for _ in 0..<100 where manager.isUnlocked { await Task.yield() }
+        session.reconcileAccess()
+        #expect(session.selection == nil && session.isStorePresented)
+        #expect(GallerySession.selection(kind: "casebook", identifier: "unknown") == nil)
+    }
+
     @Test func cancellingDoesNotUnlockOrShowAnError() async {
         let store = TestLifetimeStore()
         store.result = .cancelled

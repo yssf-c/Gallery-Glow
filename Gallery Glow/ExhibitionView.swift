@@ -1,6 +1,7 @@
 import SwiftUI
 
-private extension Painting {
+extension Painting {
+    /// Four sampled colors, from dark to light.
     var swatches: [Color] {
         let samples = Pigments.catalog[id]?.colors.compactMap { hex -> Color? in
             guard hex.count == 7, hex.first == "#", let value = UInt32(hex.dropFirst(), radix: 16)

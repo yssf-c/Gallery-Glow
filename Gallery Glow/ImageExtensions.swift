@@ -68,6 +68,22 @@ nonisolated private struct ArtworkFile {
     }
 }
 
+/// One circle of a painting for "Where is this?", copied from the master at full
+/// detail. A plain crop would keep the whole 30 MB bitmap alive behind it.
+nonisolated func artworkPiece(of mystery: Mystery) -> UIImage? {
+    guard let whole = artworkFileURL(named: mystery.painting).flatMap({ ArtworkFile(url: $0) })?.fullImage()?.cgImage
+    else { return nil }
+    let width = CGFloat(whole.width), radius = width * mystery.r
+    let area = CGRect(x: width * mystery.x - radius, y: CGFloat(whole.height) * mystery.y - radius,
+                      width: radius * 2, height: radius * 2).integral
+    guard let crop = whole.cropping(to: area),
+          let context = CGContext(data: nil, width: crop.width, height: crop.height, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: CGColorSpace(name: CGColorSpace.displayP3) ?? CGColorSpaceCreateDeviceRGB(),
+                                  bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
+    context.draw(crop, in: CGRect(x: 0, y: 0, width: crop.width, height: crop.height))
+    return context.makeImage().map { UIImage(cgImage: $0) }
+}
+
 // MARK: - Aspect Ratio
 
 /// Fallback for artwork outside the catalog. Catalog paintings carry their own

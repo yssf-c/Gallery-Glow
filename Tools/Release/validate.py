@@ -111,8 +111,12 @@ if shutil.which('node'):
     atlas = subprocess.run(['node', ROOT / 'Tools/Atlas/build.mjs', '--check'], capture_output=True, text=True)
     if atlas.returncode:
         errors.append(atlas.stderr.strip())
+    # "Where is this?" shares its cases with the app.
+    game = subprocess.run(['node', ROOT / 'Tools/Where/build.mjs', '--check'], capture_output=True, text=True)
+    if game.returncode:
+        errors.append(game.stderr.strip())
 else:
-    print('Skipped the color atlas check: node is not installed.')
+    print('Skipped the color atlas and game checks: node is not installed.')
 
 # Profiles for forthcoming artwork may be present before the catalog changes.
 profiles = json.loads((ROOT / 'Tools/LivingArt/profiles.json').read_text())

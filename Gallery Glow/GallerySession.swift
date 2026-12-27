@@ -9,12 +9,14 @@ final class GallerySession {
         case painting(Painting)
         case gradient(GradientPalette)
         case exhibition(Exhibition)
+        case casebook(Casebook)
 
         var id: String {
             switch self {
             case .painting(let painting): "painting/\(painting.id)"
             case .exhibition(let show): "exhibition/\(show.id)"
             case .gradient(let palette): "gradient/\(palette.id)"
+            case .casebook(let casebook): "casebook/\(casebook.id)"
             }
         }
     }
@@ -54,8 +56,12 @@ final class GallerySession {
     var freePainting: Painting { PaintingData.shared.paintingOfTheDay(on: now()) }
 
     private func isFree(_ selection: Selection) -> Bool {
-        guard case .painting(let painting) = selection else { return false }
-        return painting.id == freePainting.id
+        switch selection {
+        case .painting(let painting): painting.id == freePainting.id
+        // Today's detail shows one painting full screen, the one that is free.
+        case .casebook(let casebook): casebook.onlyPainting == freePainting.id
+        case .exhibition, .gradient: false
+        }
     }
 
     private func canAccess(_ selection: Selection) -> Bool {
@@ -115,7 +121,7 @@ final class GallerySession {
             switch selection {
             // A looping exhibition mustn't displace ten individually chosen
             // works, or change the shared App Group schema used by Top Shelf.
-            case .exhibition: break
+            case .exhibition, .casebook: break
             case .painting(let painting): RecentlyUsedManager.shared.addPainting(painting)
             case .gradient(let palette):
                 RecentlyUsedManager.shared.addGradient(palette: palette.rawValue,
@@ -167,6 +173,8 @@ final class GallerySession {
             return Exhibition.all.first { $0.id == identifier }.map(Selection.exhibition)
         case "gradient":
             return GradientPalette(rawValue: identifier).map(Selection.gradient)
+        case "casebook":
+            return [Casebook.today(), Casebook.all].compactMap { $0 }.first { $0.id == identifier }.map(Selection.casebook)
         default: return nil
         }
     }
@@ -180,6 +188,7 @@ struct ScreensaverPresentation: View {
         case .painting(let painting): ScreensaverView(painting: painting)
         case .exhibition(let show): ExhibitionView(exhibition: show)
         case .gradient(let palette): GradientScreensaverView(palette: palette)
+        case .casebook(let casebook): MysteryView(casebook: casebook)
         }
     }
 }

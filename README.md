@@ -53,6 +53,23 @@ its own note even when the exhibition guide is hidden. An exhibition
 waits for you while you look, then returns to its previous play or pause state.
 Play/Pause during a detail resumes the exhibition. Reduce Motion skips the zoom.
 
+## Where is this?
+
+A small piece of a painting sits in a loupe, with a clue. Choose the painting it
+came from, then carry the loupe across the whole work to the same place. The
+answer tells you what is worth seeing there, and where to look next time. The 32
+details cover all 21 paintings.
+
+**Today’s detail** is free and always comes from the Painting of the Day. **The
+whole casebook** is part of the Lifetime pass. Swipe or press the arrows to move,
+Select to choose or check, and Play/Pause for a hint. Back returns to the gallery.
+There is no clock, no score and no sound. The app remembers which details you
+found, on your Apple TV only.
+
+Eight of the details can be [played on the website](docs/where.html) with a mouse, a finger
+or a keyboard, or printed for the table. See [Tools/Where](Tools/Where/README.md) to
+add a case, or to pack the whole casebook as one file that works offline.
+
 ## Viewing a painting
 
 Press Right for Live or Left for Original. The viewer remembers the mode.
