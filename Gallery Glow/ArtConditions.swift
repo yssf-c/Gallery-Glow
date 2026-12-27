@@ -35,13 +35,14 @@ nonisolated struct WeatherReport: Decodable {
         struct DataPoint: Decodable {
             struct Instant: Decodable {
                 struct Details: Decodable {
-                    let cloud_area_fraction: Float
-                    let wind_speed: Float
+                    // MET Norway may leave values out of distant hours.
+                    let cloud_area_fraction: Float?
+                    let wind_speed: Float?
                 }
                 let details: Details
             }
             struct Next: Decodable {
-                struct Details: Decodable { let precipitation_amount: Float }
+                struct Details: Decodable { let precipitation_amount: Float? }
                 let details: Details
             }
             let instant: Instant
@@ -54,13 +55,21 @@ nonisolated struct WeatherReport: Decodable {
     let properties: Forecast
 
     func conditions(at date: Date) throws -> ArtConditions {
-        guard let hour = properties.timeseries.last(where: { $0.time <= date }),
-              date.timeIntervalSince(hour.time) < 7200,
+        // Near the top of the hour, or on a slow clock, a new forecast can start
+        // slightly ahead. Its first hour is still the closest one available.
+        let current = properties.timeseries.last { $0.time <= date }
+        guard let hour = current ?? properties.timeseries.first,
+              (-3600..<7200).contains(date.timeIntervalSince(hour.time)),
+              let cloud = hour.data.instant.details.cloud_area_fraction,
+              let wind = hour.data.instant.details.wind_speed,
               let mm = hour.data.next_1_hours?.details.precipitation_amount,
               mm >= 0 else { throw URLError(.cannotParseResponse) }
-        let instant = hour.data.instant.details
-        return ArtConditions(cloud: min(1, max(0, instant.cloud_area_fraction / 100)),
-                             rain: min(1, sqrt(mm / 6)), wind: min(1, max(0, instant.wind_speed / 12)))
+        return ArtConditions(cloud: min(1, max(0, cloud / 100)),
+                             rain: min(1, sqrt(mm / 6)), wind: min(1, max(0, wind / 12)))
+    }
+
+    func nextHour(after date: Date) -> Date? {
+        properties.timeseries.first { $0.time > date }?.time
     }
 }
 

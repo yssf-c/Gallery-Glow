@@ -2,56 +2,25 @@ import Foundation
 import CoreLocation
 import Observation
 
-// Only an explicit Local selection starts a one-shot location request.
-// Keep forecast responses in memory, including across painting changes.
-private actor ForecastCache {
-    static let shared = ForecastCache()
-    private var cached: (url: URL, report: WeatherReport, until: Date, modified: String?)?
-    private let session = URLSession(configuration: .ephemeral)
-
-    func fetch(latitude: Double, longitude: Double, cachedOnly: Bool = false) async throws -> ArtConditions {
-        let lat = (latitude * 10).rounded() / 10
-        let lon = (longitude * 10).rounded() / 10
-        guard let url = URL(string: "https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=\(lat)&lon=\(lon)")
-        else { throw URLError(.badURL) }
-        let previous = cached?.url == url ? cached : nil
-        if !cachedOnly && (previous?.until ?? .distantPast) <= Date() {
-            var request = URLRequest(url: url, timeoutInterval: 12)
-            request.setValue("GalleryGlow/1.1 https://yssf-c.github.io/Gallery-Glow/support.html", forHTTPHeaderField: "User-Agent")
-            request.setValue(previous?.modified, forHTTPHeaderField: "If-Modified-Since")
-            let (data, response) = try await session.data(for: request)
-            try Task.checkCancellation()
-            guard let http = response as? HTTPURLResponse else { throw URLError(.badServerResponse) }
-            let report: WeatherReport
-            if http.statusCode == 304, let previous {
-                report = previous.report
-            } else {
-                guard (200..<300).contains(http.statusCode) else { throw URLError(.badServerResponse) }
-                let decoder = JSONDecoder()
-                decoder.dateDecodingStrategy = .iso8601
-                report = try decoder.decode(WeatherReport.self, from: data)
-            }
-            let formatter = DateFormatter()
-            formatter.locale = Locale(identifier: "en_US_POSIX")
-            formatter.dateFormat = "EEE, dd MMM yyyy HH:mm:ss zzz"
-            let expiry = http.value(forHTTPHeaderField: "Expires").flatMap { formatter.date(from: $0) }
-            cached = (url, report, max(expiry ?? Date(), Date().addingTimeInterval(1800)),
-                      http.value(forHTTPHeaderField: "Last-Modified") ?? previous?.modified)
-        }
-        guard let cached, cached.url == url else { throw URLError(.cancelled) }
-        var conditions = try cached.report.conditions(at: Date())
-        conditions.latitude = lat
-        conditions.longitude = lon
-        return conditions
-    }
+extension ForecastCache {
+    static let shared: ForecastCache = {
+        let configuration = URLSessionConfiguration.ephemeral
+        configuration.urlCache = nil // ForecastCache already holds the only copy.
+        configuration.timeoutIntervalForResource = 30
+        let session = URLSession(configuration: configuration)
+        return ForecastCache { try await session.data(for: $0) }
+    }()
 }
 
+// Only an explicit Local selection starts one-shot location requests. They
+// repeat, with growing delays, only until the first fix arrives.
 @MainActor @Observable
 final class LocalArtWeather: NSObject, @preconcurrency CLLocationManagerDelegate {
     private var manager: CLLocationManager?
     private(set) var conditions: ArtConditions?
     private(set) var status: String?
     private var coordinate: CLLocationCoordinate2D?
+    private var retry = RetryDelay()
     private(set) var revision = 0
     nonisolated deinit {}
 
@@ -61,10 +30,7 @@ final class LocalArtWeather: NSObject, @preconcurrency CLLocationManagerDelegate
         guard enabled else {
             manager?.delegate = nil
             manager = nil
-            coordinate = nil
-            conditions = nil
-            status = nil
-            revision += 1
+            stop(status: nil)
             return
         }
         guard manager == nil else { return }
@@ -78,57 +44,77 @@ final class LocalArtWeather: NSObject, @preconcurrency CLLocationManagerDelegate
         }
     }
 
+    /// Finds the location once, then follows the forecast until cancelled. Run
+    /// it only while the painting is live, and again whenever `revision` changes.
+    /// Starting it again is cheap: a fresh forecast or a pending retry stays off
+    /// the network.
     func refresh() async {
-        guard let coordinate else { return }
         let selection = revision
-        var failures = 0
-        while !Task.isCancelled && revision == selection {
-            do {
-                let result = try await ForecastCache.shared.fetch(latitude: coordinate.latitude,
-                                                                  longitude: coordinate.longitude)
-                guard !Task.isCancelled, revision == selection else { return }
-                conditions = result
-                status = "Weather adapted from MET Norway · CC BY 4.0"
-                failures = 0
-            } catch {
-                guard !Task.isCancelled else { return }
-                let cached = try? await ForecastCache.shared.fetch(latitude: coordinate.latitude,
-                                                                    longitude: coordinate.longitude,
-                                                                    cachedOnly: true)
-                guard !Task.isCancelled, revision == selection else { return }
-                conditions = cached ?? conditions
-                status = conditions == nil ? "Weather unavailable · Showing clear skies" : "Using last forecast · MET Norway"
-                failures = min(4, failures + 1)
+        var next = retry.next
+        while true {
+            if let next {
+                do { try await Task.sleep(until: next, tolerance: .seconds(10), clock: .continuous) } catch { return }
             }
-            let minutes = [30, 1, 2, 5, 30][failures]
-            do { try await Task.sleep(for: .seconds(minutes * 60)) } catch { return }
+            guard !Task.isCancelled, revision == selection, let manager else { return }
+            guard let coordinate else {
+                guard manager.authorizationStatus == .authorizedWhenInUse else { return }
+                // Assume failure until a fix arrives, so a lost reply is retried too.
+                retry.fail()
+                next = retry.next
+                manager.requestLocation()
+                continue
+            }
+            let reading = await ForecastCache.shared.reading(latitude: coordinate.latitude,
+                                                             longitude: coordinate.longitude)
+            guard !Task.isCancelled, revision == selection else { return }
+            conditions = reading.conditions
+            if reading.conditions == nil {
+                status = "Weather unavailable · Showing clear skies"
+            } else if reading.next == nil {
+                status = "Using last forecast · MET Norway"
+            } else {
+                status = "Weather adapted from MET Norway · CC BY 4.0"
+            }
+            if reading.next == nil { retry.fail() } else { retry = RetryDelay() }
+            next = reading.next ?? retry.next
         }
     }
 
-    private func unavailable() {
+    private func stop(status: String?) {
         coordinate = nil
         conditions = nil
-        status = "Location unavailable · Showing clear skies"
+        retry = RetryDelay()
+        self.status = status
         revision += 1
     }
 
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         guard self.manager === manager else { return }
         switch manager.authorizationStatus {
-        case .authorizedWhenInUse: manager.requestLocation()
-        case .notDetermined: break
-        default: unavailable()
+        case .authorizedWhenInUse:
+            guard coordinate == nil else { return }
+            status = "Finding local weather…"
+            revision += 1 // refresh() asks for the location.
+        case .notDetermined where coordinate == nil: break
+        default: stop(status: "Location unavailable · Showing clear skies")
         }
     }
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
-        guard self.manager === manager else { return }
-        guard let location = locations.last, location.horizontalAccuracy >= 0 else { unavailable(); return }
+        // A fix can already be on its way when the viewer revokes permission.
+        guard self.manager === manager, manager.authorizationStatus == .authorizedWhenInUse else { return }
+        guard let location = locations.last, location.horizontalAccuracy >= 0 else { locationFailed(); return }
         coordinate = location.coordinate
+        retry = RetryDelay()
         revision += 1
     }
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-        if self.manager === manager { unavailable() }
+        if self.manager === manager { locationFailed() }
+    }
+
+    // refresh() is already waiting to ask again. An earlier fix stays valid.
+    private func locationFailed() {
+        if coordinate == nil { status = "Location unavailable · Showing clear skies" }
     }
 }
