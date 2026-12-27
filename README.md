@@ -57,6 +57,14 @@ See the [privacy policy](docs/privacy.html) for data sharing.
 Edit [profiles.json](Tools/LivingArt/profiles.json) in full-image coordinates
 and run `python3 Tools/LivingArt/generate.py` with Pillow to regenerate masks.
 
+## Follow a color
+
+[atlas.html](docs/atlas.html) lays out the 84 colors sampled from the collection.
+Choose one and it becomes a wall for its painting, beside the painting whose own
+color comes closest. Follow it from there and one color can lead through all 21.
+The page is static, works without scripts, and only uses images the website
+already published. See [Tools/Atlas](Tools/Atlas/README.md) to regenerate it.
+
 ## Run and test
 
 Open `Gallery Glow.xcodeproj` in a current Xcode with the tvOS platform and

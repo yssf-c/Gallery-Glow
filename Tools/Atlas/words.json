@@ -1,0 +1,107 @@
+{
+  "opening": "birth-of-venus-3",
+  "neighbors": [
+    ["creation-of-adam-3", "stacks-of-wheat-end-of-summer-2"],
+    ["birth-of-venus-3", "autumn-on-the-hudson-river-3"],
+    ["wivenhoe-park-4", "curled-up-girl-on-bed-2"],
+    ["cliffs-at-pourville-4", "the-harbor-at-lorient-4"],
+    ["becalmed-off-halfway-rock-4", "curled-up-girl-on-bed-4"],
+    ["nighthawks-1", "eight-views-of-kanazawa-at-night-1"]
+  ],
+  "paintings": {
+    "Klimt/curled_up_girl_on_bed_1974.83.1": {
+      "alt": "A loose pencil drawing on cream paper of a figure curled up under bedding.",
+      "colors": ["The darkest pencil marks", "The pencil outline", "Paper near the edges", "Bare paper"]
+    },
+    "Munch/Linde_Frieze": {
+      "alt": "A dark cluster of trees in front of a blue sea, with a white pier, small sailing boats and loosely painted ground.",
+      "colors": ["The tree trunks", "Orange ground", "The blue sea", "A strip of sky"],
+      "near": {"1": [0.43, 0.6]}
+    },
+    "Michelangelo/Creation_of_Adam": {
+      "alt": "Adam reclines on a green and blue hillside, reaching toward God, who leans out of a dark red cloak filled with figures.",
+      "colors": ["Deep folds of the cloak", "Shadow on skin", "The blue hillside behind Adam", "Cracked plaster sky"]
+    },
+    "Hopper/Nighthawks": {
+      "alt": "Four people in a brightly lit diner on an empty street corner at night.",
+      "colors": ["Night through the glass", "Brick across the street", "Green light on the pavement", "The bright diner wall"]
+    },
+    "Botticelli/Birth_of_Venus": {
+      "alt": "Venus stands on a large scallop shell while two winged figures blow roses toward her and a woman holds out a rose-colored cloak.",
+      "colors": ["The dark grove", "Folds in the rose cloak", "Venus’s hair and shell", "The pale sea"]
+    },
+    "Monet/Stacks_of_Wheat_End_of_Summer": {
+      "alt": "Two wheat stacks in rosy shade on a field crossed by blue shadow and warm light.",
+      "colors": ["Two stacks in shade", "Blue shadow on the field", "Sunlit stubble", "The hazy sky"],
+      "near": {"3": [0.8, 0.92]}
+    },
+    "Monet/Cliffs_at_Pourville": {
+      "alt": "Two figures on a grassy cliff look out over a pale green sea dotted with sails.",
+      "colors": ["The greenest grass", "Slope of the far cliff", "Sunlit clifftop grass", "Sea and sky at once"]
+    },
+    "Church/Heart_of_the_Andes": {
+      "alt": "A snowy peak and brown mountains rise behind a forested valley with a waterfall and pool.",
+      "colors": ["Deep forest shade", "The brown mountain", "Gold across the plain", "Snow and cloud"],
+      "near": {"3": [0.4, 0.57]}
+    },
+    "Leutze/Washington_Crossing_the_Delaware": {
+      "alt": "George Washington stands in a crowded rowing boat among blocks of ice, with a flag behind him and light breaking through cloud.",
+      "colors": ["The crowded boat", "The heavy cloud", "The cloud’s lit edge", "Light behind Washington"],
+      "near": {"3": [0.2, 0.14]}
+    },
+    "Post/A_Brazilian_Landscape": {
+      "alt": "A wide green valley under grey cloud, with a line of people on an earth path and one tall papaya tree at the right.",
+      "colors": ["The thicket in shadow", "The dark hillside", "The earth path", "Cloud over the valley"]
+    },
+    "Avercamp/Winter_Landscape_with_Ice_Skaters": {
+      "alt": "A crowded frozen river with skaters, a brick house, bare trees and a blue-green church under a pale sky.",
+      "colors": ["Tree trunks and winter coats", "The green church", "The brick house", "Ice and sky"]
+    },
+    "Hokusai/Fine_Wind_Clear_Weather": {
+      "alt": "Mount Fuji in red and brown with streaks of snow, above dark blue forest and in front of a blue sky striped with cloud.",
+      "colors": ["Forest at the foot of Fuji", "Blue between the clouds", "Fuji’s red slope", "Cloud and snow"],
+      "near": {"2": [0.42, 0.28]}
+    },
+    "Bierstadt/Among_the_Sierra_Nevada": {
+      "alt": "Light breaks through cloud over snowy mountains, a tall dark cliff and a still lake with deer at its edge.",
+      "colors": ["Cliff and trees in shadow", "The grey cliff face", "Cloud spilling over the cliff", "The break in the clouds"],
+      "near": {"2": [0.2, 0.45]}
+    },
+    "Morisot/The_Harbor_at_Lorient": {
+      "alt": "A woman in white with a parasol sits on a harbor wall beside calm water, with ships and houses behind her.",
+      "colors": ["The shaded harbor wall", "Warm stone and grass", "Reflections in the harbor", "Sky over the harbor"]
+    },
+    "Hiroshige/Eight_Views_of_Kanazawa_at_Night": {
+      "alt": "A full moon over a calm blue bay with dark hills, pines and small sailing boats, printed across three sheets.",
+      "colors": ["Hills and pines at night", "The top of the night sky", "The bay by moonlight", "Moon and lower sky"],
+      "near": {"4": [0.57, 0.12]}
+    },
+    "Homer/Breezing_Up": {
+      "alt": "A man and three boys sail a tilting wooden boat across choppy dark green water.",
+      "colors": ["Deep water", "Mast, hull and jackets", "The gathering cloud", "Sun on the sail"]
+    },
+    "Constable/Wivenhoe_Park": {
+      "alt": "Cows graze beside a broad lake with swans, a rowing boat and dense trees under large clouds.",
+      "colors": ["Trees and dark water", "The cows’ pasture", "Grey cloud", "The brightest cloud edges"]
+    },
+    "Cropsey/Autumn_On_the_Hudson_River": {
+      "alt": "Red and gold autumn trees frame a green valley and a distant river, with sun breaking through cloud.",
+      "colors": ["Rocks in deep shade", "Browning leaves", "The golden valley floor", "The burst of sun"],
+      "near": {"1": [0.18, 0.73]}
+    },
+    "Boudin/The_Beach_at_Villerville": {
+      "alt": "A long row of well-dressed people on a beach beneath a huge grey sky with a band of yellow light.",
+      "colors": ["Black coats and shawls", "Brown sand", "The wide grey sky", "The last band of light"]
+    },
+    "Cuyp/Landscape_with_Herdsmen": {
+      "alt": "Cattle rest beside herdsmen and a rider in red on a dark horse, with a hazy golden plain behind them.",
+      "colors": ["The black horse", "Resting cattle", "The golden distance", "The cool upper sky"],
+      "near": {"1": [0.8, 0.62]}
+    },
+    "Lane/Becalmed_off_Halfway_Rock": {
+      "alt": "Sailing ships with slack sails sit on still water under a glowing pink and yellow sky.",
+      "colors": ["Dark hulls", "The brown sails", "Sails and still water", "The glowing sky"],
+      "near": {"1": [0.82, 0.79], "2": [0.77, 0.62]}
+    }
+  }
+}

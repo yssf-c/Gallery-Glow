@@ -2,7 +2,9 @@
 """Dependency-free checks for release links, asset references, and metadata."""
 import json
 import re
+import shutil
 import struct
+import subprocess
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -102,6 +104,15 @@ for name, sample in pigments.items():
             or not all(re.fullmatch('#[0-9a-f]{6}', color) for color in colors)
             or not isinstance(light, (float, int)) or not 0 <= light <= 1):
         errors.append(f'{name}: invalid palette or luminance')
+
+# The color atlas is generated from the catalog, its palettes and the images in
+# docs/anatomy.html. Node is on the CI runner; without it, say what was skipped.
+if shutil.which('node'):
+    atlas = subprocess.run(['node', ROOT / 'Tools/Atlas/build.mjs', '--check'], capture_output=True, text=True)
+    if atlas.returncode:
+        errors.append(atlas.stderr.strip())
+else:
+    print('Skipped the color atlas check: node is not installed.')
 
 # Profiles for forthcoming artwork may be present before the catalog changes.
 profiles = json.loads((ROOT / 'Tools/LivingArt/profiles.json').read_text())
