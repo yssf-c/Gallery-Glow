@@ -13,6 +13,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { jpegSize } from '../Atlas/build.mjs';
 import { buildPage, readGame } from './build.mjs';
+import { addPostcards } from './postcard.mjs';
 
 const root = fileURLToPath(new URL('../../', import.meta.url));
 const read = name => readFileSync(join(root, 'docs', name), 'utf8');
@@ -50,6 +51,8 @@ const html = buildPage(game)
   .replace(/<script type="module" src="where\.js[^"]*"><\/script>/, () => `<script type="module">${script(code)}</script>`)
   .replace(/href="(?:\.\/|((?:atlas|privacy|support)\.html))"/g, (_, file) => `href="${base}${file ?? ''}"`);
 if (/<(?:img|script)[^>]* src="(?!data:)|<link /.test(html) || /"assets\//.test(html)) throw new Error('A page resource was left out of the single file.');
+// The postcards belong to this edition only, and leave the page above as it is.
+const page = addPostcards(html);
 mkdirSync(dirname(target), { recursive: true });
-writeFileSync(target, html);
-console.log(`Wrote ${target}: ${game.mysteries.length} details, ${(Buffer.byteLength(html) / 1e6).toFixed(1)} MB`);
+writeFileSync(target, page);
+console.log(`Wrote ${target}: ${game.mysteries.length} details and postcards, ${(Buffer.byteLength(page) / 1e6).toFixed(1)} MB`);
