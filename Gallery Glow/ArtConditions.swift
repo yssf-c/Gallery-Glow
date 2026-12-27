@@ -1,0 +1,115 @@
+import Foundation
+
+nonisolated struct ArtConditions: Equatable, Sendable {
+    var cloud: Float
+    var rain: Float
+    var wind: Float
+    var latitude: Double?
+    var longitude: Double?
+
+    static let clear = ArtConditions(cloud: 0, rain: 0, wind: 0.25)
+
+    // 0 = sunrise, 0.5 = noon, 1 = sunset. Manual modes use device
+    // civil time. Local mode approximates solar noon and seasonal day length.
+    func sunPhase(at date: Date, calendar: Calendar = .current) -> Float {
+        let clock = calendar.dateComponents([.hour, .minute, .second], from: date)
+        let hour = Double(clock.hour ?? 0) + Double(clock.minute ?? 0) / 60 + Double(clock.second ?? 0) / 3600
+        guard let latitude, let longitude else { return Float((hour - 6) / 12) }
+        let day = Double(calendar.ordinality(of: .day, in: .year, for: date) ?? 1)
+        let declination = 0.409 * sin(2 * .pi * (day - 81) / 365.25)
+        let cosine = -tan(latitude * .pi / 180) * tan(declination)
+        if cosine >= 1 { return -0.5 }
+        if cosine <= -1 { return 0.5 }
+        let length = max(0.1, 24 * acos(cosine) / .pi)
+        let offset = Double(calendar.timeZone.secondsFromGMT(for: date)) / 3600
+        let local = (hour - offset + longitude / 15 + 48).truncatingRemainder(dividingBy: 24)
+        return Float(0.5 + (local - 12) / length)
+    }
+}
+
+nonisolated struct WeatherReport: Decodable {
+    struct Hour: Decodable {
+        struct DataPoint: Decodable {
+            struct Instant: Decodable {
+                struct Details: Decodable {
+                    let cloud_area_fraction: Float
+                    let wind_speed: Float
+                }
+                let details: Details
+            }
+            struct Next: Decodable {
+                struct Details: Decodable { let precipitation_amount: Float }
+                let details: Details
+            }
+            let instant: Instant
+            let next_1_hours: Next?
+        }
+        let time: Date
+        let data: DataPoint
+    }
+    struct Forecast: Decodable { let timeseries: [Hour] }
+    let properties: Forecast
+
+    func conditions(at date: Date) throws -> ArtConditions {
+        guard let hour = properties.timeseries.last(where: { $0.time <= date }),
+              date.timeIntervalSince(hour.time) < 7200,
+              let mm = hour.data.next_1_hours?.details.precipitation_amount,
+              mm >= 0 else { throw URLError(.cannotParseResponse) }
+        let instant = hour.data.instant.details
+        return ArtConditions(cloud: min(1, max(0, instant.cloud_area_fraction / 100)),
+                             rain: min(1, sqrt(mm / 6)), wind: min(1, max(0, instant.wind_speed / 12)))
+    }
+}
+
+/// Values presented to the shader, including the sun's position. The location
+/// itself is never interpolated or stored in the displayed frame.
+nonisolated struct WeatherFrame: Equatable, Sendable {
+    var cloud: Float
+    var rain: Float
+    var wind: Float
+    var phase: Float
+
+    init(_ conditions: ArtConditions, at date: Date, calendar: Calendar = .current) {
+        cloud = conditions.cloud
+        rain = conditions.rain
+        wind = conditions.wind
+        phase = conditions.sunPhase(at: date, calendar: calendar)
+    }
+}
+
+nonisolated struct WeatherTransition: Sendable {
+    static let duration: TimeInterval = 1.25
+    private var target: ArtConditions
+    private var origin: WeatherFrame?
+    private var started = Date.distantPast
+
+    init(_ conditions: ArtConditions) {
+        target = conditions
+    }
+
+    mutating func move(to conditions: ArtConditions, at date: Date, calendar: Calendar = .current) {
+        guard conditions != target else { return }
+        // A second remote press can arrive mid-fade. Depart from the frame
+        // actually on screen, even if we never reached the old destination.
+        origin = sample(at: date, calendar: calendar)
+        started = date
+        target = conditions
+    }
+
+    func sample(at date: Date, calendar: Calendar = .current) -> WeatherFrame {
+        var frame = WeatherFrame(target, at: date, calendar: calendar)
+        let elapsed = date.timeIntervalSince(started)
+        guard let origin, elapsed < Self.duration else { return frame }
+        let amount = Float(max(0, elapsed) / Self.duration)
+        func mix(_ a: Float, _ b: Float) -> Float { a + amount * (b - a) }
+        frame.cloud = mix(origin.cloud, frame.cloud)
+        frame.rain = mix(origin.rain, frame.rain)
+        frame.wind = mix(origin.wind, frame.wind)
+        // Don't sweep through noon if two night clocks straddle midnight.
+        // Both extremes produce the shader's fully dark sky.
+        if !(origin.phase < -0.25 && frame.phase > 1.25 || origin.phase > 1.25 && frame.phase < -0.25) {
+            frame.phase = mix(origin.phase, frame.phase)
+        }
+        return frame
+    }
+}

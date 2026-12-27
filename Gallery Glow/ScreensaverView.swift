@@ -38,9 +38,13 @@ struct ScreensaverView: View {
 
     private var recipe: ArtRecipe? { ArtRecipe.catalog[painting.imageName] }
 
-    private var wantsMotion: Bool {
-        prefersLive && !reduceMotion && !imageFailed && scenePhase == .active && recipe != nil
+    // Keep the current mask through short interruptions (Siri, Control Center
+    // or the location prompt). Only the active scene spends GPU time on it.
+    private var wantsMask: Bool {
+        prefersLive && !reduceMotion && !imageFailed && scenePhase != .background && recipe != nil
     }
+
+    private var wantsMotion: Bool { wantsMask && scenePhase == .active }
 
     private var motion: LivingArt? {
         guard wantsMotion, maskID == painting.id, let recipe, let flow else { return nil }
@@ -78,7 +82,7 @@ struct ScreensaverView: View {
         flow = nil
         maskID = nil
         unavailable = false
-        guard wantsMotion else { return }
+        guard wantsMask else { return }
         guard ArtRenderer.available, let url = recipe?.maskURL,
               let loaded = await ArtRenderer.loadMask(url) else {
             if !Task.isCancelled { unavailable = true }
@@ -113,7 +117,7 @@ struct ScreensaverView: View {
                 do { try await Task.sleep(for: .seconds(5)) } catch { return }
                 hud.showControls = false
             }
-            .task(id: wantsMotion ? painting.id : nil) { await prepareMotion() }
+            .task(id: wantsMask ? painting.id : nil) { await prepareMotion() }
             .onChange(of: weather == .local, initial: true) { _, enabled in local.selectLocal(enabled) }
             .onDisappear { local.selectLocal(false) }
             .task(id: motion != nil && weather == .local ? local.revision : nil) {
