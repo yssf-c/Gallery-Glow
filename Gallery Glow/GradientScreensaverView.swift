@@ -41,7 +41,7 @@ struct GradientScreensaverView: View {
             .background(Color.black)
             .ignoresSafeArea()
             .overlay(alignment: .bottom) {
-                if showControls || isPaused {
+                if showControls || (isPaused && !reduceMotion) {
                     Text(reduceMotion ? "Reduce Motion is on · Back to gallery" :
                          (isPaused ? "Paused · Play/Pause to resume · Back to gallery" : "Play/Pause to pause · Back to gallery"))
                         .font(.caption)
@@ -54,7 +54,7 @@ struct GradientScreensaverView: View {
                 let dismissalID = controlsDismissalID
                 // Paused feedback stays visible. A timer from an earlier command
                 // must never hide the feedback for a newer resume command.
-                guard !isPaused else { return }
+                guard !isPaused || reduceMotion else { return }
                 do { try await Task.sleep(for: .seconds(5)) } catch { return }
                 guard !Task.isCancelled, dismissalID == controlsDismissalID else { return }
                 showControls = false
@@ -75,17 +75,22 @@ struct GradientScreensaverView: View {
                     do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
                 }
             }
+            .onChange(of: reduceMotion) { _, _ in
+                showControls = true
+                controlsDismissalID = UUID()
+            }
             .onPlayPauseCommand {
-                guard !reduceMotion else { return }
                 // Feedback must update with the command, even while lifecycle
                 // changes are cancelling or restarting SwiftUI's async tasks.
                 showControls = true
-                isPaused.toggle()
+                if !reduceMotion { isPaused.toggle() }
                 controlsDismissalID = UUID()
             }
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("gradient-screensaver")
             .accessibilityLabel("\(palette.rawValue) gradient")
+            .accessibilityValue(reduceMotion ? "Reduce Motion is on" : (isPaused ? "Paused" : "Playing"))
+            .accessibilityHint(reduceMotion ? "Back returns to the gallery." : "Play/Pause toggles motion. Back returns to the gallery.")
             .onExitCommand {
                 dismiss()
             }
@@ -155,12 +160,14 @@ private struct GradientMeshView: UIViewRepresentable {
     }
 
     func updateUIView(_ view: GradientMetalView, context: Context) {
+        view.canSubmit = scenePhase == .active
         context.coordinator.setAnimating(isAnimating)
         view.isPaused = !isAnimating
         if !isAnimating { view.drawImmediately() }
     }
 
     static func dismantleUIView(_ view: GradientMetalView, coordinator: GradientMeshRenderer) {
+        view.canSubmit = false
         view.isPaused = true
         view.delegate = nil
     }
@@ -170,6 +177,10 @@ private struct GradientMeshView: UIViewRepresentable {
 /// display-link tick (or forever, when it starts out paused).
 private final class GradientMetalView: MTKView {
     var hasCommittedFrame = false
+    var canSubmit = false
+    var canDraw: Bool {
+        canSubmit && window != nil && !bounds.isEmpty && UIApplication.shared.applicationState != .background
+    }
 
     override func didMoveToWindow() {
         super.didMoveToWindow()
@@ -183,8 +194,7 @@ private final class GradientMetalView: MTKView {
 
     func drawImmediately() {
         // The system rejects GPU work from background apps.
-        guard window != nil, !bounds.isEmpty,
-              UIApplication.shared.applicationState != .background else { return }
+        guard canDraw else { return }
         draw()
     }
 }
@@ -269,7 +279,10 @@ private final class GradientMeshRenderer: NSObject, MTKViewDelegate {
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) {}
 
     func draw(in view: MTKView) {
-        guard let pipeline,
+        // A display-link callback can be queued before SwiftUI pauses
+        // the view. Check before obtaining a drawable on either draw path.
+        guard let surface = view as? GradientMetalView, surface.canDraw,
+              let pipeline,
               let pass = view.currentRenderPassDescriptor,
               let drawable = view.currentDrawable,
               let commands = commandQueue?.makeCommandBuffer(),
@@ -282,7 +295,7 @@ private final class GradientMeshRenderer: NSObject, MTKViewDelegate {
         encoder.endEncoding()
         commands.present(drawable)
         commands.commit()
-        (view as? GradientMetalView)?.hasCommittedFrame = true
+        surface.hasCommittedFrame = true
     }
 
     // MARK: Frame state

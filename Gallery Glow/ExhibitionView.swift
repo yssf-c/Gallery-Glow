@@ -83,6 +83,7 @@ struct ExhibitionView: View {
     @State private var bridge: Painting?
     @State private var failed = false
     @State private var inspecting = false
+    @State private var showDetailNote = true
 
     private var detail: CloseLook? { CloseLook.catalog[player.current.painting.id] }
 
@@ -105,7 +106,7 @@ struct ExhibitionView: View {
                     .accessibilityHidden(true)
             }
             if controls && !failed {
-                ExhibitionCaption(player: player, showGuide: showGuide, detail: inspecting ? detail : nil)
+                ExhibitionCaption(player: player, showGuide: inspecting ? showDetailNote : showGuide, detail: inspecting ? detail : nil)
                     .transition(.opacity)
             }
         }
@@ -113,6 +114,11 @@ struct ExhibitionView: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("exhibition-viewer")
         .accessibilityLabel("\(player.exhibition.title), \(stop.painting.title), \(player.index + 1) of \(player.exhibition.stops.count)")
+        .accessibilityValue(inspecting ? (detail?.note ?? "Close look") : (player.paused ? "Paused" : "Playing"))
+        .accessibilityHint("Select toggles a close look. Left and right change paintings. Down changes the pace.")
+        .accessibilityAction(named: Text("Previous painting")) { move(.left) }
+        .accessibilityAction(named: Text("Next painting")) { move(.right) }
+        .accessibilityAction(named: Text("Change pace")) { move(.down) }
         .focusable(!failed)
         .focused($focused)
         .defaultFocus($focused, true)
@@ -132,6 +138,7 @@ struct ExhibitionView: View {
             guard !failed, detail != nil else { return }
             bridge = nil
             inspecting.toggle()
+            showDetailNote = true
             revealControls()
         }
         .onMoveCommand(perform: move)
@@ -144,7 +151,14 @@ struct ExhibitionView: View {
             }
             revealControls()
         }
-        .onExitCommand { dismiss() }
+        .onExitCommand {
+            if inspecting {
+                inspecting = false
+                revealControls()
+            } else {
+                dismiss()
+            }
+        }
         .task(id: controlsID) {
             do { try await Task.sleep(for: .seconds(9)) } catch { return }
             withAnimation(reduceMotion ? nil : .easeOut(duration: 0.5)) { controls = false }
@@ -190,7 +204,9 @@ struct ExhibitionView: View {
         switch direction {
         case .left: inspecting = false; bridge = nil; player.back()
         case .right: inspecting = false; bridge = nil; player.advance()
-        case .up: showGuide = !controls || !showGuide
+        case .up:
+            if inspecting { showDetailNote = !controls || !showDetailNote }
+            else { showGuide = !controls || !showGuide }
         case .down: bridge = nil; player.changePace()
         default: return
         }
@@ -242,7 +258,7 @@ private struct ExhibitionCaption: View {
                 Text("↓  \(player.pace.label)")
                 Text(detail != nil ? "Select for full painting" : "Select for a closer look")
                 Text(player.paused || detail != nil ? "Play/Pause to resume" : "Play/Pause to pause")
-                Text("Back to gallery")
+                Text(detail == nil ? "Back to gallery" : "Back to full painting")
             }
             .font(.system(size: 22, weight: .medium))
             .padding(.top, 16)

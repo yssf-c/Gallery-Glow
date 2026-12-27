@@ -527,6 +527,9 @@ struct PaintingImage: View {
                     .scaleEffect(pose?.scale ?? 1)
                     .offset(pose?.offset ?? .zero)
                     .animation(reduceMotion ? nil : .easeInOut(duration: 0.75), value: detail)
+                    // Animate only changes to this painting. Stepping from a
+                    // detail into a new painting starts at its full framing.
+                    .id(imageName)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             if failed {

@@ -48,7 +48,8 @@ and leave Recently Viewed and the daily free painting alone.
 Press Select in any painting or exhibition to look closely at one detail chosen
 for that work. Find the silver fish on the floor of Homer’s boat, for example,
 or the red bird in Post’s papaya tree. A short note fades away to leave the
-whole screen clear. Select again returns to the full composition. An exhibition
+whole screen clear. Select again or press Back to return to the full composition. A detail has
+its own note even when the exhibition guide is hidden. An exhibition
 waits for you while you look, then returns to its previous play or pause state.
 Play/Pause during a detail resumes the exhibition. Reduce Motion skips the zoom.
 

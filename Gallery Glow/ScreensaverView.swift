@@ -61,7 +61,7 @@ struct ScreensaverView: View {
     }
 
     private func remote(_ direction: MoveCommandDirection) {
-        guard !imageFailed, recipe != nil else { return }
+        guard !imageFailed, !askingForLocation, recipe != nil else { return }
         controlsID = UUID()
         if direction == .left || direction == .right { inspecting = false }
         switch direction {
@@ -70,7 +70,7 @@ struct ScreensaverView: View {
             weather = .clear
         case .right:
             prefersLive = true
-        case .down where motion != nil:
+        case .down where motion != nil && !inspecting:
             switch weather {
             case .clear: weather = .overcast
             case .overcast: weather = .rain
@@ -117,6 +117,9 @@ struct ScreensaverView: View {
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("painting-screensaver")
             .accessibilityLabel("\(painting.title), \(painting.artistName)")
+            .accessibilityValue(inspecting ? (look?.note ?? "Close look") : (motion == nil ? "Original" : "Live"))
+            .accessibilityHint("Select toggles a close look. Play/Pause shows artwork information.")
+            .accessibilityAction(named: Text("Artwork information")) { hud.showInfo.toggle() }
             .task(id: controlsID) {
                 hud.showControls = true
                 do { try await Task.sleep(for: .seconds(5)) } catch { return }
@@ -141,14 +144,14 @@ struct ScreensaverView: View {
             .defaultFocus($hasRemoteFocus, true)
             .focusEffectDisabled()
             .onChange(of: scenePhase, initial: true) { _, phase in
-                hasRemoteFocus = phase == .active && !imageFailed
+                hasRemoteFocus = phase == .active && !imageFailed && !askingForLocation
             }
             .onChange(of: imageFailed) { _, failed in
-                hasRemoteFocus = scenePhase == .active && !failed
+                hasRemoteFocus = scenePhase == .active && !failed && !askingForLocation
                 if failed { inspecting = false }
             }
-            .task(id: scenePhase == .active && !imageFailed) {
-                guard scenePhase == .active, !imageFailed else { return }
+            .task(id: scenePhase == .active && !imageFailed && !askingForLocation) {
+                guard scenePhase == .active, !imageFailed, !askingForLocation else { return }
                 // See GradientScreensaverView. The location alert keeps its focus.
                 for _ in 0..<15 {
                     if !hasRemoteFocus && !askingForLocation { hasRemoteFocus = true }
@@ -165,7 +168,13 @@ struct ScreensaverView: View {
                 hud.showInfo.toggle()
             }
             .onExitCommand {
-                dismiss()
+                guard !askingForLocation else { return }
+                if inspecting {
+                    inspecting = false
+                    controlsID = UUID()
+                } else {
+                    dismiss()
+                }
             }
     }
 }
