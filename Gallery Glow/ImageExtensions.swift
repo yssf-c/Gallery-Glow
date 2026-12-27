@@ -440,6 +440,7 @@ struct PaintingImage: View {
     let targetScale: CGFloat?
     let decodeMode: ContentMode
     let motion: LivingArt?
+    let detail: CloseLook?
     let allowsRetry: Bool
     let loader: PaintingImageLoader
     let onFailureChange: (Bool) -> Void
@@ -475,7 +476,7 @@ struct PaintingImage: View {
     init(_ imageName: String, contentMode: ContentMode = .fill,
          targetSize: CGSize? = nil, targetScale: CGFloat? = nil, decodeMode: ContentMode? = nil,
          allowsRetry: Bool = false,
-         loader: PaintingImageLoader = .shared, motion: LivingArt? = nil,
+         loader: PaintingImageLoader = .shared, motion: LivingArt? = nil, detail: CloseLook? = nil,
          onFailureChange: @escaping (Bool) -> Void = { _ in }) {
         self.imageName = imageName
         self.contentMode = contentMode
@@ -483,6 +484,7 @@ struct PaintingImage: View {
         self.targetScale = targetScale
         self.decodeMode = decodeMode ?? contentMode
         self.motion = motion
+        self.detail = detail
         self.allowsRetry = allowsRetry
         self.loader = loader
         self.onFailureChange = onFailureChange
@@ -513,12 +515,18 @@ struct PaintingImage: View {
         ZStack {
             if image == nil { Color(white: 0.12) }
             if let image {
+                // Move only the painting. Retry buttons, captions and the
+                // color-matched backdrop stay in screen coordinates.
+                let pose = detail?.transform(image: image.size, screen: size, fills: contentMode == .fill)
                 Image(uiImage: image)
                     .resizable()
                     .accessibilityLabel("Artwork")
                     .accessibilityIdentifier("artwork-\(imageName)")
                     .aspectRatio(contentMode: contentMode)
                     .modifier(PaintingMotion(art: isReady ? motion : nil))
+                    .scaleEffect(pose?.scale ?? 1)
+                    .offset(pose?.offset ?? .zero)
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.75), value: detail)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             if failed {

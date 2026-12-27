@@ -15,6 +15,11 @@ final class LivingArtUITests: XCTestCase {
         XCTAssertEqual(title.label, "Landscape with Herdsmen")
         remote.press(.playPause)
         XCTAssertTrue(app.staticTexts["Play/Pause to resume"].waitForExistence(timeout: 5))
+        remote.press(.select)
+        XCTAssertTrue(app.staticTexts["Select for full painting"].waitForExistence(timeout: 5))
+        remote.press(.select)
+        XCTAssertTrue(app.staticTexts["Select for a closer look"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Play/Pause to resume"].exists)
         remote.press(.left)
         let last = XCTNSPredicateExpectation(predicate: NSPredicate(format: "label == 'Nighthawks'"), object: title)
         XCTAssertEqual(XCTWaiter.wait(for: [last], timeout: 5), .completed)
@@ -40,6 +45,10 @@ final class LivingArtUITests: XCTestCase {
         app.open(URL(string: "galleryglow://painting/Church%2FHeart_of_the_Andes")!)
         let remote = XCUIRemote.shared
         XCTAssertTrue(app.staticTexts["Play/Pause for artwork info · Back to gallery"].waitForExistence(timeout: 10))
+        remote.press(.select)
+        XCTAssertTrue(app.staticTexts["painting-detail"].waitForExistence(timeout: 5))
+        remote.press(.select)
+        XCTAssertTrue(app.staticTexts["painting-detail"].waitForNonExistence(timeout: 5))
         remote.press(.left)
         remote.press(.right)
         let weather = app.staticTexts["painting-weather"]

@@ -31,6 +31,15 @@ colors sampled from the next painting fill the screen briefly. Reduce Motion
 skips this transition. Tours use the original still artworks, work offline,
 and leave Recently Viewed and the daily free painting alone.
 
+## A closer look
+
+Press Select in any painting or exhibition to look closely at one detail chosen
+for that work. Find the silver fish on the floor of Homer’s boat, for example,
+or the red bird in Post’s papaya tree. A short note fades away to leave the
+whole screen clear. Select again returns to the full composition. An exhibition
+waits for you while you look, then returns to its previous play or pause state.
+Play/Pause during a detail resumes the exhibition. Reduce Motion skips the zoom.
+
 ## Viewing a painting
 
 Press Right for Live or Left for Original. The viewer remembers the mode.

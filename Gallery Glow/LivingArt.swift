@@ -120,6 +120,7 @@ struct ArtModeBar: View {
     let live: Bool
     let weather: String
     let message: String?
+    var canInspect = false
 
     var body: some View {
         VStack(spacing: 12) {
@@ -139,6 +140,7 @@ struct ArtModeBar: View {
             .background(.black.opacity(0.87), in: Capsule())
             .overlay(Capsule().stroke(.white.opacity(0.25), lineWidth: 1))
             if let message { Text(message).font(.caption) }
+            if canInspect { Text("Select for a closer look").font(.caption) }
             Text("Play/Pause for artwork info · Back to gallery")
                 .font(.caption)
         }

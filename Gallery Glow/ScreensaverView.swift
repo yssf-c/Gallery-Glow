@@ -29,6 +29,8 @@ struct ScreensaverView: View {
     @State private var maskID: String?
     @State private var unavailable = false
     @State private var imageFailed = false
+    @State private var inspecting = false
+    private var look: CloseLook? { CloseLook.catalog[painting.id] }
     private let loader: PaintingImageLoader
 
     init(painting: Painting, loader: PaintingImageLoader = .shared) {
@@ -61,6 +63,7 @@ struct ScreensaverView: View {
     private func remote(_ direction: MoveCommandDirection) {
         guard !imageFailed, recipe != nil else { return }
         controlsID = UUID()
+        if direction == .left || direction == .right { inspecting = false }
         switch direction {
         case .left:
             prefersLive = false
@@ -97,7 +100,7 @@ struct ScreensaverView: View {
         // Never read `hud` properties here. Only the overlay may depend on them,
         // so showing or hiding text leaves the artwork alone.
         ScreensaverArtwork(painting: painting, loader: loader, motion: motion,
-                           onFailureChange: { imageFailed = $0 })
+                           detail: inspecting ? look : nil, onFailureChange: { imageFailed = $0 })
             .overlay(alignment: .bottom) {
                 ScreensaverHUDView(
                     painting: painting,
@@ -105,7 +108,9 @@ struct ScreensaverView: View {
                     imageFailed: imageFailed,
                     live: motion != nil,
                     weather: recipe.map { weather.label(for: $0) } ?? "",
-                    message: modeMessage
+                    message: modeMessage,
+                    detail: inspecting ? look : nil,
+                    canInspect: look != nil
                 )
             }
             .ignoresSafeArea()
@@ -140,6 +145,7 @@ struct ScreensaverView: View {
             }
             .onChange(of: imageFailed) { _, failed in
                 hasRemoteFocus = scenePhase == .active && !failed
+                if failed { inspecting = false }
             }
             .task(id: scenePhase == .active && !imageFailed) {
                 guard scenePhase == .active, !imageFailed else { return }
@@ -148,6 +154,11 @@ struct ScreensaverView: View {
                     if !hasRemoteFocus && !askingForLocation { hasRemoteFocus = true }
                     do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
                 }
+            }
+            .onTapGesture {
+                guard !imageFailed, !askingForLocation, look != nil else { return }
+                inspecting.toggle()
+                controlsID = UUID()
             }
             .onMoveCommand(perform: remote)
             .onPlayPauseCommand {
@@ -165,6 +176,7 @@ struct ScreensaverArtwork: View {
     let painting: Painting
     let loader: PaintingImageLoader
     let motion: LivingArt?
+    var detail: CloseLook? = nil
     let onFailureChange: (Bool) -> Void
 
     var body: some View {
@@ -184,7 +196,7 @@ struct ScreensaverArtwork: View {
                 // Fill for 16:9-ish images, fit for others
                 PaintingImage(painting.imageName, contentMode: shouldFillScreen ? .fill : .fit,
                               targetSize: geometry.size, allowsRetry: true, loader: loader,
-                              motion: motion, onFailureChange: onFailureChange)
+                              motion: motion, detail: detail, onFailureChange: onFailureChange)
                     .frame(width: geometry.size.width, height: geometry.size.height)
                     .clipped()
             }
@@ -305,6 +317,8 @@ private struct ScreensaverHUDView: View {
     let live: Bool
     let weather: String
     let message: String?
+    let detail: CloseLook?
+    let canInspect: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -333,8 +347,25 @@ private struct ScreensaverHUDView: View {
                 .transition(.opacity)
             }
             if (hud.showControls || hud.showInfo) && !imageFailed {
-                ArtModeBar(live: live, weather: weather, message: message)
+                if let detail {
+                    VStack(spacing: 10) {
+                        Text(detail.note)
+                            .font(.system(size: 30, weight: .medium))
+                            .multilineTextAlignment(.center)
+                            .accessibilityIdentifier("painting-detail")
+                        Text("Select for the full painting")
+                            .font(.caption)
+                    }
+                    .foregroundStyle(.white)
+                    .padding(.vertical, 18)
+                    .padding(.horizontal, 32)
+                    .background(.black.opacity(0.83), in: RoundedRectangle(cornerRadius: 20))
+                    .frame(maxWidth: 1160)
                     .transition(.opacity)
+                } else {
+                    ArtModeBar(live: live, weather: weather, message: message, canInspect: canInspect)
+                        .transition(.opacity)
+                }
             }
         }
         .padding(.bottom, 60)

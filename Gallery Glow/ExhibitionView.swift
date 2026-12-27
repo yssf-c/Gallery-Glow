@@ -82,19 +82,22 @@ struct ExhibitionView: View {
     @State private var controlsID = UUID()
     @State private var bridge: Painting?
     @State private var failed = false
+    @State private var inspecting = false
+
+    private var detail: CloseLook? { CloseLook.catalog[player.current.painting.id] }
 
     init(exhibition: Exhibition) {
         _player = State(initialValue: ExhibitionPlayer(exhibition))
     }
 
     private var playback: ExhibitionPlayer? {
-        phase == .active && !player.paused && !failed ? player : nil
+        phase == .active && !player.paused && !failed && !inspecting ? player : nil
     }
 
     var body: some View {
         let stop = player.current
         ZStack {
-            ScreensaverArtwork(painting: stop.painting, loader: .shared, motion: nil,
+            ScreensaverArtwork(painting: stop.painting, loader: .shared, motion: nil, detail: inspecting ? detail : nil,
                                onFailureChange: { failed = $0 })
             if let bridge {
                 PigmentWash(painting: bridge)
@@ -102,7 +105,7 @@ struct ExhibitionView: View {
                     .accessibilityHidden(true)
             }
             if controls && !failed {
-                ExhibitionCaption(player: player, showGuide: showGuide)
+                ExhibitionCaption(player: player, showGuide: showGuide, detail: inspecting ? detail : nil)
                     .transition(.opacity)
             }
         }
@@ -125,9 +128,20 @@ struct ExhibitionView: View {
                 do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
             }
         }
+        .onTapGesture {
+            guard !failed, detail != nil else { return }
+            bridge = nil
+            inspecting.toggle()
+            revealControls()
+        }
         .onMoveCommand(perform: move)
         .onPlayPauseCommand {
-            player.paused.toggle()
+            if inspecting {
+                inspecting = false
+                player.paused = false
+            } else {
+                player.paused.toggle()
+            }
             revealControls()
         }
         .onExitCommand { dismiss() }
@@ -174,8 +188,8 @@ struct ExhibitionView: View {
     private func move(_ direction: MoveCommandDirection) {
         guard !failed else { return }
         switch direction {
-        case .left: bridge = nil; player.back()
-        case .right: bridge = nil; player.advance()
+        case .left: inspecting = false; bridge = nil; player.back()
+        case .right: inspecting = false; bridge = nil; player.advance()
         case .up: showGuide = !controls || !showGuide
         case .down: bridge = nil; player.changePace()
         default: return
@@ -201,6 +215,7 @@ private struct PigmentWash: View {
 private struct ExhibitionCaption: View {
     let player: ExhibitionPlayer
     let showGuide: Bool
+    let detail: CloseLook?
 
     var body: some View {
         let stop = player.current
@@ -209,7 +224,8 @@ private struct ExhibitionCaption: View {
             HStack(spacing: 16) {
                 Text(player.exhibition.title)
                 Text("\(player.index + 1) / \(player.exhibition.stops.count)").monospacedDigit()
-                if player.paused { Label("Paused", systemImage: "pause.fill") }
+                if detail != nil { Label("Close look", systemImage: "magnifyingglass") }
+                else if player.paused { Label("Paused", systemImage: "pause.fill") }
             }
             .font(.system(size: 24, weight: .medium))
             .accessibilityIdentifier("exhibition-position")
@@ -217,14 +233,15 @@ private struct ExhibitionCaption: View {
                 Text(stop.painting.title).font(GalleryTheme.display(42))
                     .accessibilityIdentifier("exhibition-title")
                 Text("\(stop.painting.artistName) · \(String(stop.painting.year))").font(.system(size: 25))
-                Text(stop.note).font(.system(size: 29)).frame(maxWidth: 1150, alignment: .leading)
+                Text(detail?.note ?? stop.note).font(.system(size: 29)).frame(maxWidth: 1150, alignment: .leading)
                     .accessibilityIdentifier("exhibition-note")
             }
             HStack(spacing: 32) {
                 Text("←  Previous     Next  →")
                 Text(showGuide ? "↑  Hide notes" : "↑  Show notes")
                 Text("↓  \(player.pace.label)")
-                Text(player.paused ? "Play/Pause to resume" : "Play/Pause to pause")
+                Text(detail != nil ? "Select for full painting" : "Select for a closer look")
+                Text(player.paused || detail != nil ? "Play/Pause to resume" : "Play/Pause to pause")
                 Text("Back to gallery")
             }
             .font(.system(size: 22, weight: .medium))
