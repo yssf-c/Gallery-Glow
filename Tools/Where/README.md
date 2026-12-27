@@ -28,7 +28,7 @@ the full-size painting. For each case:
 - `suspects` are five other paintings. The first two stay up after the second hint.
 - `lamp` brightens a detail that is lost in the dark.
 
-Check facts against the museum's own page before publishing a new case.
+Check facts against the museum's own page before publishing a new case. Add the reference to the [curator’s notebook](NOTES.md).
 
 ## The rules
 
@@ -66,3 +66,5 @@ PLAYWRIGHT=/path/to/playwright/index.mjs CHROME=/path/to/chrome \
 
 It uses a mouse, a keyboard and a finger, plays all the pieces, and checks hints,
 reduced motion, dark mode, narrow screens, printing and the page without scripts.
+
+The browser checks run at most four workers on the website and two on the large take-home file. Set `WHERE_WORKERS=1` on a busy machine to play one case at a time.

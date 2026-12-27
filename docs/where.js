@@ -252,9 +252,17 @@ function listen({ surface, figure }) {
   });
   // Once a piece is found the loupe is only there while someone is looking.
   surface.addEventListener('pointerleave', () => { if (round.phase === 'found') stage.glass.hidden = true; });
-  const release = event => { if (event.pointerId === finger) { finger = null; lift(false); } };
+  const release = event => {
+    if (event.pointerId !== finger) return;
+    // A quick drag can end before the browser delivers its last move. A
+    // cancellation, on the other hand, need not carry a valid position.
+    if (event.type === 'pointerup') at(event);
+    finger = null;
+    lift(false);
+  };
   surface.addEventListener('pointerup', release);
   surface.addEventListener('pointercancel', release);
+  surface.addEventListener('lostpointercapture', release);
   // A finger lifts to look around, so only a mouse answers with a click.
   surface.addEventListener('click', event => { if (event.pointerType === 'mouse') { at(event); guess(); } });
   figure.addEventListener('keydown', event => {

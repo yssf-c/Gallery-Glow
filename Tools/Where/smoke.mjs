@@ -33,7 +33,7 @@ const phone = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, isM
 async function play(options, hash = '') {
   const context = await browser.newContext({ ...desk, offline: !!file, ...options });
   const page = await context.newPage();
-  page.setDefaultTimeout(15_000);
+  page.setDefaultTimeout(30_000);
   page.problems = [];
   page.on('pageerror', error => page.problems.push(error.message));
   page.on('console', message => message.type() === 'error' && page.problems.push(message.text()));
@@ -196,8 +196,15 @@ const checks = {
     const before = await page.evaluate(() => scrollY);
     await send('touchStart', 0.6, 0.6);
     for (let i = 1; i <= 8; i++) await send('touchMove', 0.6 + (mystery.x - 0.6) * i / 8, 0.6 + (mystery.y - 0.6) * i / 8);
+    // Let the finger rest at the chosen spot. Lifting during a flick can
+    // suppress the very next tap in Chromium, even when it hits the button.
+    await page.waitForTimeout(180);
     await shot(page, 'phone-drag');
     await send('touchEnd');
+    const [x, y] = await page.locator('.pin').evaluate(pin =>
+      [pin.style.left, pin.style.top].map(value => parseFloat(value) / 100));
+    assert.ok(Math.abs(x - mystery.x) < 0.01 && Math.abs(y - mystery.y) < 0.01,
+      `the loupe ended at ${x},${y} instead of ${mystery.x},${mystery.y}`);
     assert.equal(await page.evaluate(() => scrollY), before, 'dragging never scrolls the page');
     assert.ok(await page.locator('.check').isVisible(), 'lifting a finger is not an answer');
     await page.tap('.check');
@@ -227,26 +234,23 @@ const checks = {
   },
 
   async 'every piece can be found where the casebook says'() {
-    const pages = 4, names = (await (async () => { const page = await play({}); const ids = page.data.mysteries; await done(page); return ids; })());
-    await Promise.all(Array.from({ length: pages }, async (_, turn) => {
-      const page = await play({ reducedMotion: 'reduce' });
-      for (const mystery of names.filter((_, i) => i % pages === turn)) {
-        await page.evaluate(id => { location.hash = id; }, mystery.id);
-        await opened(page, mystery);
-        await page.click(right(mystery));
-        const art = await page.locator('.surface').boundingBox();
-        await page.mouse.click(art.x + art.width * mystery.x, art.y + art.height * mystery.y);
-        await isFound(page);
-        await ringIsRight(page, mystery);
-        const fits = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
-        assert.ok(fits, mystery.id);
-      }
-      await done(page);
-    }));
+    const page = await play({ reducedMotion: 'reduce' });
+    for (const mystery of page.data.mysteries) {
+      await page.evaluate(id => { location.hash = id; }, mystery.id);
+      await opened(page, mystery);
+      await page.click(right(mystery));
+      const art = await page.locator('.surface').boundingBox();
+      await page.mouse.click(art.x + art.width * mystery.x, art.y + art.height * mystery.y);
+      await isFound(page);
+      await ringIsRight(page, mystery);
+      const fits = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
+      assert.ok(fits, mystery.id);
+    }
+    await done(page);
   },
 
   async 'nothing spills sideways at any width'() {
-    await Promise.all([[320, 640], [390, 844], [768, 1024], [1024, 700], [1920, 1080]].map(async ([width, height]) => {
+    for (const [width, height] of [[320, 640], [390, 844], [768, 1024], [1024, 700], [1920, 1080]]) {
       const page = await play({ viewport: { width, height }, reducedMotion: 'reduce' });
       const mystery = page.data.mysteries[0];
       const fits = async part => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${part} at ${width}`);
@@ -259,7 +263,7 @@ const checks = {
       await fits('found');
       await shot(page, `found-${width}`);
       await done(page);
-    }));
+    }
   },
 
   async 'labels stay readable in the dark'() {
@@ -322,10 +326,13 @@ const checks = {
   }
 };
 
-// Each check has its own browser context, so four can play at once.
+// The complete edition embeds the artwork on every page. Keep one context
+// per worker, even when checking 32 details and five viewport sizes.
+const workers = Number(process.env.WHERE_WORKERS || (file ? 2 : 4));
+assert.ok(Number.isInteger(workers) && workers >= 1 && workers <= 8);
 const waiting = Object.entries(checks);
 let failed = 0;
-await Promise.all(Array.from({ length: 4 }, async () => {
+await Promise.all(Array.from({ length: workers }, async () => {
   while (waiting.length) {
     const [name, check] = waiting.shift(), start = Date.now();
     try { await check(); console.log(`ok    ${name} (${((Date.now() - start) / 1000).toFixed(1)} s)`); }

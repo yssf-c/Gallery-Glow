@@ -66,7 +66,7 @@
       "clue": "Someone has hung up four pots, far too high to cook with.",
       "nudge": "The river in this picture is frozen.",
       "where": "Look up at the big brick house on the left.",
-      "found": "They’re nesting pots. People hung them up for starlings, and sometimes helped themselves to the eggs. It’s winter, so every room is free.",
+      "found": "Those little jugs make good rooms for birds. People hung pots like these high on walls so starlings would nest there. A handle for a hook, a door for a beak. How many rooms are free?",
       "then": "Count the birds in the tree on the left before you look at another skater.",
       "suspects": [
         "Cropsey/Autumn_On_the_Hudson_River",
@@ -110,7 +110,7 @@
       "clue": "It’s the smallest thing in the picture, and it’s ahead of everyone.",
       "nudge": "There are far too many people in one small boat.",
       "where": "Look up and to the left, where the sky is empty.",
-      "found": "The army crossed in the dark. Leutze moved the scene to daybreak so we could see it, and left one star out to remind us of the night. The boat is heading straight for it.",
+      "found": "The crossing took place after dark. Leutze lets us see as far as the horizon, but keeps a single star in the sky. Follow the line from the tip of the boat. It points almost straight at the star.",
       "then": "Follow the light down from the star. Whose face does it reach first?",
       "suspects": [
         "Boudin/The_Beach_at_Villerville",
@@ -129,10 +129,10 @@
       "habit": "odd",
       "title": "A patched sail",
       "looks": "Pale orange patches in a grey sail, like strips of tape. The sky glows past the edge of the cloth.",
-      "clue": "Somebody has mended this.",
+      "clue": "A patch of light, or a patch of cloth?",
       "nudge": "There’s no wind at all.",
       "where": "Check the sails of the big ship on the left.",
-      "found": "The ships float like something in a dream, and then you notice the repairs. Lane lived in Gloucester among working boats. This one has been through bad weather, and somebody sewed it up and sent it out again.",
+      "found": "One sail is a little quilt of different whites. Follow a seam with your eye. Where does it turn a corner? The rigging makes a second set of lines, as fine as the stitches on a real patch.",
       "then": "There are more patches on this ship. Try the sails nearer the front.",
       "suspects": [
         "Homer/Breezing_Up",
@@ -154,7 +154,7 @@
       "clue": "The most famous hands in art are in this picture. This isn’t one of them.",
       "nudge": "It was painted on a ceiling.",
       "where": "Leave the two fingers alone. Look in the bottom left corner.",
-      "found": "It belongs to the next part of the ceiling. Painted young men sit around the frame, and this one is holding a garland of oak leaves and acorns. Oak in Italian is rovere, and the pope who paid for the ceiling was a della Rovere.",
+      "found": "It belongs to a figure sitting on the frame, beside a garland of oak leaves and acorns. A little family emblem has crept in. The pope who commissioned the ceiling was a Della Rovere. His family’s badge was an oak.",
       "then": "Now go back to the famous two. Which hand is doing all the work?",
       "suspects": [
         "Botticelli/Birth_of_Venus",
@@ -198,8 +198,8 @@
       "clue": "She’s going for a drive, right at the edge of the picture. She only just fits.",
       "nudge": "There are cows on one side of the water and swans in the middle.",
       "where": "Follow the meadow to its far left end.",
-      "found": "The owners wanted their house, their lake, their deer house and their daughter, and it wouldn’t all fit. So Constable sewed a strip of canvas onto each side and kept going. Out here is Mary Rebow, in her donkey cart.",
-      "then": "The deer house is at the far right. It needed the other strip.",
+      "found": "Constable extended the canvas by more than three inches on each side. Look what fits in the extra space on the left. The owner’s daughter is out for a drive in her donkey cart.",
+      "then": "Look for the deer house at the far right. How close is it to the other edge?",
       "suspects": [
         "Cuyp/Landscape_with_Herdsmen",
         "Cropsey/Autumn_On_the_Hudson_River",
@@ -220,7 +220,7 @@
       "clue": "An apricot? A shell? You know what this is. You’re just too close.",
       "nudge": "The person in front isn’t looking at the view.",
       "where": "It belongs to the woman with the parasol.",
-      "found": "It’s her hand, holding the parasol, and it has no fingers. Morisot knew you’d supply them. The woman is her sister Edma, who had painted beside her for years and gave it up when she married.",
+      "found": "It’s the hand holding the parasol. Try counting the fingers. Morisot lets a single patch of color do the work of five. The woman by the water is her sister Edma.",
       "then": "Look at the masts across the harbor. They got finer lines than her fingers did.",
       "suspects": [
         "Monet/Stacks_of_Wheat_End_of_Summer",
@@ -286,7 +286,7 @@
       "clue": "The painter wrote his name here the way a bored boy would.",
       "nudge": "There must be a hundred people in this picture, and all of them are cold.",
       "where": "Go to the right edge and look for bare boards under a crooked tree.",
-      "found": "Between the doodles it says HAENRICVS AV. That’s Hendrick Avercamp, signing his painting as graffiti. He was called the Mute of Kampen, because he couldn’t speak. He left his name where a patient person would find it.",
+      "found": "Between the doodles are the letters HAenricus and Av. The H and A share a stroke. That’s Hendrick Avercamp, signing his name on the side of a shed. How many skaters must have gone right past it?",
       "then": "The drawings around the name are his too. What do you think they show?",
       "suspects": [
         "Cuyp/Landscape_with_Herdsmen",
@@ -308,8 +308,8 @@
       "clue": "A row of commas and one very large full stop.",
       "nudge": "This view comes in three pieces.",
       "where": "Look up.",
-      "found": "The title promises eight views, and all eight are in this one. Geese coming down to land is one of them, an old theme from Chinese painting. The autumn moon is another. So are the boats sailing home.",
-      "then": "Find the sails coming home. Then guess at the other five.",
+      "found": "The moon gives you a piece of white sky to count the birds against. When they cross its edge, do you lose any? Look how far the line continues into the blue.",
+      "then": "Find the triangle of a sail. What shape would you give it if it were as small as one bird?",
       "suspects": [
         "Hokusai/Fine_Wind_Clear_Weather",
         "Lane/Becalmed_off_Halfway_Rock",
@@ -352,7 +352,7 @@
       "clue": "In all this forest, the sun picked out one tree.",
       "nudge": "There’s snow and jungle in the same view.",
       "where": "Go to the lower left corner and find the brightest bark.",
-      "found": "Church put his name and the year 1859 in the bark, as if he’d stood here with a knife. He hadn’t. He built this view in New York from sketches made on two journeys to South America. Then he shone a light on his own signature.",
+      "found": "Church painted his name and the year 1859 into the bark, as though he’d stood here with a knife. The pale trunk catches the sun. Can you still pick it out when you step right back?",
       "then": "Follow the sunlight from the tree to the path. Who else does it find?",
       "suspects": [
         "Cropsey/Autumn_On_the_Hudson_River",
@@ -396,7 +396,7 @@
       "clue": "This is what far away looks like.",
       "nudge": "The people in front are carrying heavy loads.",
       "where": "Follow the horizon to the middle.",
-      "found": "Palm trees aren’t blue. Miles of air make them look it, and Dutch painters knew how to use that. Post had spent seven years in Brazil. He painted this at home in Haarlem, for people who had never seen a palm.",
+      "found": "Those blue marks are palm trees. Near us the greens come in handfuls, leaf by leaf. Farther away they fade to a single blue. The palms tell you how much air lies between here and the ridge.",
       "then": "Look at who is carrying the baskets. Dutch Brazil ran on sugar and enslaved labor, and nothing in this calm view says so.",
       "suspects": [
         "Constable/Wivenhoe_Park",
@@ -418,7 +418,7 @@
       "clue": "Somebody used to sit here. Now there’s this.",
       "nudge": "Everyone aboard is leaning the same way.",
       "where": "Look toward the front of the boat, just behind the mast.",
-      "found": "Homer worked on this for three years, and there was once another boy sitting by the mast. He painted the boy out and put an anchor in. The others got more air around them, and the boat seems to ride higher.",
+      "found": "There’s room for another passenger here. In an earlier painting, The Flirt, that place was taken. In this version Homer gives it to an anchor. Now the curve of the iron stands clear against the sky.",
       "then": "Look at the horizon, then at the boat. How far is it leaning?",
       "suspects": [
         "Leutze/Washington_Crossing_the_Delaware",
@@ -506,7 +506,7 @@
       "clue": "The view is American. Read the small print.",
       "nudge": "The leaves are the loudest thing in it.",
       "where": "It’s on the long flat rock at the bottom, just left of the middle.",
-      "found": "The rock says Autumn, On the Hudson River, J. F. Cropsey, London 1860. He painted New York from the other side of an ocean. Londoners didn’t believe the reds, the story goes, so he showed them real leaves sent from home.",
+      "found": "A painting of New York, signed in London in 1860. Cropsey showed real North American leaves beside the painting. Imagine holding one of them up against that hillside.",
       "then": "Which color here would you have doubted?",
       "suspects": [
         "Church/Heart_of_the_Andes",
@@ -572,7 +572,7 @@
       "clue": "He was given a pole. He’s using his foot.",
       "nudge": "The weather is terrible, and the posture is excellent.",
       "where": "Go to the very front of the boat, down at the water.",
-      "found": "Everyone looks at the man standing up. The work gets done down here, by someone shoving the ice away with his boot. Leutze painted this in Düsseldorf, and people like to say the ice comes from the Rhine.",
+      "found": "Everyone looks at the man standing up. The work gets done down here, by someone shoving ice away with his boot. Leutze painted the scene in Düsseldorf, with the Rhine standing in for the Delaware.",
       "then": "Go along the boat and see what each pair of hands is doing.",
       "suspects": [
         "Homer/Breezing_Up",
@@ -660,7 +660,7 @@
       "clue": "These belong beside a pond. This isn’t a pond.",
       "nudge": "Roses are falling on this water.",
       "where": "Try the lower left corner, close to the front.",
-      "found": "Bulrushes like still, fresh water, and this is the sea. Botticelli wasn’t painting a beach he had visited. The waves are made up too: one small V, over and over, all the way to the horizon.",
+      "found": "These tall stems make a little fence where the waves meet the shore. Now look at the sea. It’s made of the same few tiny marks, row after row, all the way to the horizon.",
       "then": "Compare these waves with the foam under the shell. One is a pattern. The other moves.",
       "suspects": [
         "Monet/Cliffs_at_Pourville",
@@ -682,7 +682,7 @@
       "clue": "If you follow the story, he shouldn’t have one of these.",
       "nudge": "Two fingers are about to touch.",
       "where": "Try Adam. The middle of Adam.",
-      "found": "Adam was never born, so what is it for? People really did argue about this. In 1646 the English doctor Thomas Browne complained that even Michelangelo had given Adam a navel. Michelangelo painted a body you’d believe in.",
+      "found": "In the story, Adam was made from dust. So what’s a belly button doing here? The English doctor Thomas Browne devoted a whole chapter to the problem of showing Adam and Eve with navels.",
       "then": "Follow one of the cracks. That’s the ceiling, not the picture.",
       "suspects": [
         "Botticelli/Birth_of_Venus",

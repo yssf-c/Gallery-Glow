@@ -128,8 +128,8 @@ ${ways}
       </div>
       <div class="shell where-end">
         <div>
-          <h2>${all ? 'Now try it from the sofa.' : `There are ${total - mysteries.length} more on Apple TV.`}</h2>
-          <p>${all ? 'The same details are in Gallery Glow for Apple TV, at the size of your wall.' : `The app has details from all ${collection} paintings, at the size of your wall. One is free every day.`}</p>
+          <h2>Try the view from the sofa.</h2>
+          <p>Gallery Glow brings paintings to Apple TV. Pick one for the wall and see what you can spot from across the room.</p>
           <div class="call-to-action"><a class="pill" href="${APP}">Download on the App Store <span class="arrow" aria-hidden="true">↗</span></a></div>
         </div>
         <p class="small">Nothing you do here is saved or sent. Close the page and it forgets. <a href="atlas.html">Follow a color</a> through the same paintings next.</p>
