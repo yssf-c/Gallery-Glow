@@ -3,6 +3,18 @@ import Testing
 @testable import Gallery_Glow
 
 struct ExhibitionTests {
+    @Test func realPaletteCoversEveryPainting() {
+        let samples = Pigments.catalog
+        #expect(Set(samples.keys) == Set(PaintingData.shared.allPaintings.map(\.id)))
+        for sample in samples.values {
+            #expect((0...1).contains(sample.luminance))
+            #expect(sample.colors.count == 4)
+            for hex in sample.colors {
+                #expect(hex.count == 7 && hex.first == "#" && UInt32(hex.dropFirst(), radix: 16) != nil)
+            }
+        }
+    }
+
     @Test func guidedWalksResolveEveryStopAndNeverRepeatAPainting() throws {
         let shows = Exhibition.all
         #expect(shows.map(\.id) == ["evening", "wind", "distance", "light"])

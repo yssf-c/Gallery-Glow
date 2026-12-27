@@ -73,40 +73,45 @@ enum ArtRenderer {
 // overflow. Shader bounds and masks therefore both cover the full original.
 struct PaintingMotion: ViewModifier {
     let art: LivingArt?
+    @ViewBuilder func body(content: Content) -> some View {
+        if let art {
+            content.modifier(ActivePaintingMotion(art: art))
+        } else {
+            content
+        }
+    }
+}
+
+// Scope playback state to the live branch. Reactivating a still painting
+// starts at zero strength with the selected weather, even on frame one.
+private struct ActivePaintingMotion: ViewModifier {
+    let art: LivingArt
     @State private var start = Date()
     @State private var transition: WeatherTransition?
 
-    @ViewBuilder func body(content: Content) -> some View {
-        if let art {
-            TimelineView(.animation(minimumInterval: 1.0 / 30)) { tick in
-                let date = tick.date
-                // Keep single-precision shader inputs stable even after days on display.
-                let elapsed = max(0, date.timeIntervalSince(start))
-                let seconds = elapsed.truncatingRemainder(dividingBy: 200 * Double.pi)
-                let fade = Float(min(1, elapsed * 2))
-                let r = art.recipe
-                let light = transition?.sample(at: date) ?? WeatherFrame(art.weather, at: date)
-                content.layerEffect(
-                    ShaderLibrary.livingGallery(
-                        .boundingRect, .image(art.mask),
-                        .float4(Float(r.id), r.horizon / 170, r.center / 300, r.travel / 300),
-                        .float4(Float(seconds), light.phase, light.cloud, light.rain),
-                        .float2(light.wind, fade)
-                    ),
-                    maxSampleOffset: CGSize(width: 14, height: 14)
-                )
-            }
-            .onAppear {
-                start = Date()
-                transition = WeatherTransition(art.weather)
-            }
-            .onChange(of: art.weather) { old, new in
-                var next = transition ?? WeatherTransition(old)
-                next.move(to: new, at: Date())
-                transition = next
-            }
-        } else {
-            content
+    func body(content: Content) -> some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30)) { tick in
+            let date = tick.date
+            // Keep single-precision shader inputs stable even after days on display.
+            let elapsed = max(0, date.timeIntervalSince(start))
+            let seconds = elapsed.truncatingRemainder(dividingBy: 200 * Double.pi)
+            let fade = Float(min(1, elapsed * 2))
+            let r = art.recipe
+            let light = transition?.sample(at: date) ?? WeatherFrame(art.weather, at: date)
+            content.layerEffect(
+                ShaderLibrary.livingGallery(
+                    .boundingRect, .image(art.mask),
+                    .float4(Float(r.id), r.horizon / 170, r.center / 300, r.travel / 300),
+                    .float4(Float(seconds), light.phase, light.cloud, light.rain),
+                    .float2(light.wind, fade)
+                ),
+                maxSampleOffset: CGSize(width: 14, height: 14)
+            )
+        }
+        .onChange(of: art.weather) { old, new in
+            var next = transition ?? WeatherTransition(old)
+            next.move(to: new, at: Date())
+            transition = next
         }
     }
 }

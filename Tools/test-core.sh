@@ -8,6 +8,7 @@ trap 'rm -rf "$scratch"' EXIT
 mkdir -p "$scratch/Sources/Gallery_Glow" "$scratch/Tests/CoreTests"
 cp "Gallery Glow/"{Models,PaintingData,ArtConditions,Exhibition}.swift "$scratch/Sources/Gallery_Glow/"
 cp "Gallery GlowTests/"{ArtConditions,Exhibition}Tests.swift "$scratch/Tests/CoreTests/"
+cp "Gallery Glow/Pigments.json" "$scratch/Sources/Gallery_Glow/"
 cat > "$scratch/Package.swift" <<'SWIFT'
 // swift-tools-version: 6.2
 import PackageDescription
@@ -16,7 +17,7 @@ let package = Package(
     name: "GalleryCore",
     platforms: [.macOS(.v14)],
     targets: [
-        .target(name: "Gallery_Glow", swiftSettings: [.defaultIsolation(MainActor.self)]),
+        .target(name: "Gallery_Glow", resources: [.copy("Pigments.json")], swiftSettings: [.defaultIsolation(MainActor.self)]),
         .testTarget(name: "CoreTests", dependencies: ["Gallery_Glow"])
     ]
 )

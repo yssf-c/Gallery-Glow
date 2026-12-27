@@ -7,7 +7,12 @@ nonisolated struct Pigments: Decodable, Sendable {
     let luminance: Double
 
     static let catalog: [String: Pigments] = {
-        guard let url = Bundle.main.url(forResource: "Pigments", withExtension: "json"),
+        #if SWIFT_PACKAGE
+        let bundle = Bundle.module
+        #else
+        let bundle = Bundle.main
+        #endif
+        guard let url = bundle.url(forResource: "Pigments", withExtension: "json"),
               let data = try? Data(contentsOf: url),
               let samples = try? JSONDecoder().decode([String: Pigments].self, from: data)
         else { return [:] }

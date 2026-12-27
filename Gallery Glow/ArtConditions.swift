@@ -15,7 +15,10 @@ nonisolated struct ArtConditions: Equatable, Sendable {
         let clock = calendar.dateComponents([.hour, .minute, .second], from: date)
         let hour = Double(clock.hour ?? 0) + Double(clock.minute ?? 0) / 60 + Double(clock.second ?? 0) / 3600
         guard let latitude, let longitude else { return Float((hour - 6) / 12) }
-        let day = Double(calendar.ordinality(of: .day, in: .year, for: date) ?? 1)
+        // Seasons follow the solar year regardless of the user's display calendar.
+        var solar = Calendar(identifier: .gregorian)
+        solar.timeZone = calendar.timeZone
+        let day = Double(solar.ordinality(of: .day, in: .year, for: date) ?? 1)
         let declination = 0.409 * sin(2 * .pi * (day - 81) / 365.25)
         let cosine = -tan(latitude * .pi / 180) * tan(declination)
         if cosine >= 1 { return -0.5 }
@@ -105,9 +108,17 @@ nonisolated struct WeatherTransition: Sendable {
         frame.cloud = mix(origin.cloud, frame.cloud)
         frame.rain = mix(origin.rain, frame.rain)
         frame.wind = mix(origin.wind, frame.wind)
-        // Don't sweep through noon if two night clocks straddle midnight.
-        // Both extremes produce the shader's fully dark sky.
-        if !(origin.phase < -0.25 && frame.phase > 1.25 || origin.phase > 1.25 && frame.phase < -0.25) {
+        // Solar midnight and civil midnight need not agree. Travel through
+        // darkness between dusk and dawn, including short summer nights.
+        // The shader's twilight halo reaches zero at -.175 and 1.175.
+        if (origin.phase < 0 && frame.phase > 1) || (origin.phase > 1 && frame.phase < 0) {
+            let boundary: (Float) -> Float = { $0 < 0 ? min($0, -0.18) : max($0, 1.18) }
+            if amount < 0.5 {
+                frame.phase = origin.phase + 2 * amount * (boundary(origin.phase) - origin.phase)
+            } else {
+                frame.phase += 2 * (1 - amount) * (boundary(frame.phase) - frame.phase)
+            }
+        } else {
             frame.phase = mix(origin.phase, frame.phase)
         }
         return frame

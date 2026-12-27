@@ -48,4 +48,29 @@ struct ArtConditionsTests {
             #expect(phase < -0.25 || phase > 1.25)
         }
     }
+
+    @Test func shortSummerNightsStayDarkInBothDirections() throws {
+        for (latitude, longitude, offset, hour, minute) in [
+            (48.9, 2.35, 2, 1, 30), (51.5, -0.1, 1, 0, 30),
+            (45.5, -73.6, -4, 0, 15), (55.7, 12.6, 0, 23, 20)
+        ] {
+            var calendar = utc
+            calendar.timeZone = try #require(TimeZone(secondsFromGMT: offset * 3600))
+            let date = try #require(calendar.date(from: DateComponents(year: 2026, month: 6, day: 21,
+                                                                       hour: hour, minute: minute)))
+            let local = ArtConditions(cloud: 1, rain: 1, wind: 1, latitude: latitude, longitude: longitude)
+            for (from, to) in [(ArtConditions.clear, local), (local, ArtConditions.clear)] {
+                var fade = WeatherTransition(from)
+                fade.move(to: to, at: date, calendar: calendar)
+                #expect(fade.sample(at: date, calendar: calendar) == WeatherFrame(from, at: date, calendar: calendar))
+                for i in 0...50 {
+                    let frame = fade.sample(at: date.addingTimeInterval(Double(i) / 40), calendar: calendar)
+                    #expect(frame.phase < -0.175 || frame.phase > 1.175)
+                }
+            }
+            var alternate = Calendar(identifier: .hebrew)
+            alternate.timeZone = calendar.timeZone
+            #expect(local.sunPhase(at: date, calendar: alternate) == local.sunPhase(at: date, calendar: calendar))
+        }
+    }
 }

@@ -53,6 +53,7 @@ struct ExhibitionCard: View {
                 }
                 .frame(height: 14)
             }
+            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
             HStack {
                 Text(exhibition.title).font(GalleryTheme.display(28))
                     .lineLimit(1).minimumScaleFactor(0.8)
@@ -115,6 +116,15 @@ struct ExhibitionView: View {
         .focusEffectDisabled()
         .onChange(of: phase, initial: true) { _, new in focused = new == .active && !failed }
         .onChange(of: failed) { _, value in focused = !value && phase == .active }
+        .task(id: phase == .active && !failed) {
+            guard phase == .active, !failed else { return }
+            // A deferred focus update from the gallery can follow a cold
+            // launch. Yield to the error alert as soon as a load fails.
+            for _ in 0..<15 {
+                if !focused { focused = true }
+                do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
+            }
+        }
         .onMoveCommand(perform: move)
         .onPlayPauseCommand {
             player.paused.toggle()
@@ -151,12 +161,13 @@ struct ExhibitionView: View {
             try Task.checkCancellation()
             player.advance()
             withAnimation(reduceMotion ? nil : .easeInOut(duration: 1.4)) { bridge = nil }
-            if showGuide { revealControls() }
+            if showGuide { revealControls(afterWash: !reduceMotion) }
         } catch { /* The remote, a new presentation or the scene cancelled the interval. */ }
     }
 
-    private func revealControls() {
-        controls = true
+    private func revealControls(afterWash: Bool = false) {
+        let fade = Animation.easeInOut(duration: 0.4).delay(afterWash ? 0.85 : 0)
+        withAnimation(reduceMotion ? nil : fade) { controls = true }
         controlsID = UUID()
     }
 
@@ -165,7 +176,7 @@ struct ExhibitionView: View {
         switch direction {
         case .left: bridge = nil; player.back()
         case .right: bridge = nil; player.advance()
-        case .up: showGuide.toggle()
+        case .up: showGuide = !controls || !showGuide
         case .down: bridge = nil; player.changePace()
         default: return
         }
