@@ -56,7 +56,8 @@ function upgrade(page) {
   return result;
 }
 const html = upgrade(files.get('docs/atlas.html'))
-  .replace('<meta charset="utf-8">', '<meta charset="utf-8">\n  <meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'; script-src \'unsafe-inline\' data:; worker-src blob:; base-uri \'none\'">')
+  .replace(/<meta http-equiv="Content-Security-Policy"[^>]*>\s*/, '')
+  .replace('<meta charset="utf-8">', '<meta charset="utf-8">\n  <meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src data:; style-src \'unsafe-inline\'; script-src \'unsafe-inline\' data:; worker-src blob:; form-action \'none\'; base-uri \'none\'">')
   .replace(/<link rel="(?:icon|apple-touch-icon)"[^>]*>/g, '')
   .replace(/<link rel="stylesheet" href="([\w.-]+\.css)[^"]*">/g, (_, css) => '<style>' + read(css) + '</style>')
   .replace(/<script(?: defer)? src="([\w.-]+\.js)[^"]*"><\/script>/g, (_, js) => '<script>' + script(read(js)) + '</script>')

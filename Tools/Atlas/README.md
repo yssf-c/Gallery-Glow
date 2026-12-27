@@ -6,7 +6,7 @@ it from the home page.
 ```sh
 node Tools/Atlas/build.mjs            # write the page, its images and the ribbon
 node Tools/Atlas/build.mjs --check    # fail if any of them is out of date
-node --test Tools/Atlas/atlas.test.mjs
+node --test Tools/Atlas/atlas.test.mjs Tools/Atlas/match.test.mjs
 python3 Tools/Atlas/places.py --check # confirm every color is where the page says (Pillow)
 ```
 
@@ -60,6 +60,46 @@ PLAYWRIGHT=/path/to/playwright/index.mjs CHROME=/path/to/chrome \
   node Tools/Atlas/smoke.mjs [folder for screenshots]
 ```
 
+## A color of the visitor's own
+
+**Start with a photo of yours**, beside the title, hangs a photo of a room, a flower
+or a fabric on the first wall and the painting that goes with it on the second. A
+photo can also be dropped on the page or pasted. **Or pick a color** hangs a chart
+in its place, and a code or an everyday name such as "sage" can be typed under either.
+
+- `docs/atlas-match.js` holds the rules: reading a file's first bytes, summing up a
+  photo, and comparing colors. It has no access to the page, so Node tests all of it.
+- `docs/atlas-yours.js` hangs the walls and listens to hands and keys.
+- `docs/atlas-sheet.js` drains a picture to one color, for these walls and the pair.
+
+**How it matches.** The atlas gives each painting four colors. A visitor's color is
+compared with all the paint in the small public picture instead, so a red coat or a
+lit window counts. Paint has to cover 0.4% of the picture to be found. The closest
+paint wins, and among paintings about as close, the one with more of it. "The whole
+photo" asks whether a painting holds each of the photo's colors, and whether anything
+large in the painting would look foreign beside them. The second wall is painted with
+the color that was found, and the headline follows the measured difference.
+
+**What happens to a photo.** It is drawn on a canvas in the tab, at most 1280 pixels
+long, and released when the walls close. The file's name is never read. The photo gets
+no address, and nothing about it goes into storage, the history, a link, an exhibition
+or an export. Following the painting passes on the id of one of its own colors. As a
+second guard, the page's content policy has the browser refuse scripted connections,
+form submissions and pictures from anywhere else.
+
+**What it refuses.** Files over 60 MB, pictures over 64 megapixels, and anything whose
+first bytes are not a JPEG, PNG, WebP, GIF, BMP, AVIF or HEIC. The size is read before
+the browser unpacks the file. HEIC opens only where the browser can decode it, which
+in practice means Safari.
+
+```sh
+node Tools/Atlas/yours-smoke.mjs output/Follow-a-color.html [folder for screenshots]
+```
+
+This needs the same Playwright and Chrome as `smoke.mjs`, and the single file described
+below. It draws its own photos, runs one scenario at a time, and compares what an
+exhibition saves after a photo with what it saves without one, byte for byte.
+
 ## Wallpaper maker
 
 Choose **Make a wallpaper** below a pair of paintings. Either painting contributes
@@ -102,7 +142,7 @@ the links to other pages, museums and the App Store require a connection.
 
 ```sh
 node Tools/Atlas/portable.mjs
-node --test Tools/Atlas/atlas.test.mjs Tools/Atlas/print.test.mjs
+node --test Tools/Atlas/atlas.test.mjs Tools/Atlas/match.test.mjs Tools/Atlas/print.test.mjs
 ```
 
 With the same Playwright and Chrome environment variables as the smoke test,

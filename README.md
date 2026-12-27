@@ -75,6 +75,9 @@ and run `python3 Tools/LivingArt/generate.py` with Pillow to regenerate masks.
 [atlas.html](docs/atlas.html) lays out the 84 colors sampled from the collection.
 Choose one and it becomes a wall for its painting, beside the painting whose own
 color comes closest. Follow it from there and one color can lead through all 21.
+You can also start with a photo of a room, a flower or a fabric, or with a color
+code, and find the paintings that go with it. The photo is read in the browser and
+is never sent, saved or put in a link.
 The page is static, works without scripts, and only uses images the website
 already published. See [Tools/Atlas](Tools/Atlas/README.md) to regenerate it.
 

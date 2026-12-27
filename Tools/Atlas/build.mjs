@@ -207,6 +207,7 @@ export function buildPage({ paintings, swatches, words }) {
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
   <meta name="theme-color" content="#f6f5ef">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'">
   <script src="theme.js?v=3"></script>
   <title>Gallery Glow — Follow a color</title>
   <meta name="description" content="${count} paintings, four colors sampled from each. Choose one and see which other painting shares it, sometimes from centuries away.">
@@ -227,8 +228,9 @@ export function buildPage({ paintings, swatches, words }) {
   <link rel="stylesheet" href="atlas.css?v=2">
   <link rel="stylesheet" href="atlas-prints.css?v=1">
   <link rel="stylesheet" href="atlas-exhibition.css?v=1">
+  <link rel="stylesheet" href="atlas-yours.css?v=1">
   <script defer src="pigment-print.js?v=1"></script>
-  <script type="module" src="atlas.js?v=3"></script>
+  <script type="module" src="atlas.js?v=4"></script>
 </head>
 <body class="atlas-page">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -238,7 +240,16 @@ export function buildPage({ paintings, swatches, words }) {
   <main id="main" tabindex="-1">
     <div class="shell opening">
       <h1>Follow a color.</h1>
-      <p>${count} paintings, four colors sampled from each. Choose one and see which other painting shares it.</p>
+      <div class="opening-text">
+        <p>${count} paintings, four colors sampled from each. Choose one and see which other painting shares it.</p>
+        <div class="bring" hidden>
+          <button class="pill bring-photo" type="button">Start with a photo of yours <span class="arrow" aria-hidden="true">+</span></button>
+          <div class="bring-also">
+            <button class="bring-color" type="button">or pick a color</button>
+            <p>Photos stay on this device.</p>
+          </div>
+        </div>
+      </div>
     </div>
 
     <section class="field-section" aria-label="All ${swatches.size} colors">
@@ -312,6 +323,7 @@ ${plates}
         <h3>How the colors were matched</h3>
         <p>Four colors were measured from the picture of each painting used in the app, then compared in OKLab, a color space built around how people see difference. If several paintings come very close, you’ll see the one furthest away in time.</p>
         <p>A match means two colors look alike in these pictures. It doesn’t mean the painters used the same paint. Each name says where that color is easiest to find. Some dates are approximate, so the years between them are too.</p>
+        <p>A color of yours is compared with all the paint in each picture, not only its four colors. A photo is measured on your device and never leaves this tab. The light it was taken in changes its colors, so daylight gives the truest match.</p>
       </div>
     </section>
   </main>
@@ -363,6 +375,7 @@ ${plates}
     </div>
     <p class="unseen" role="status"></p>
   </dialog>
+  <dialog class="yours" aria-labelledby="yours-title"></dialog>
   <script type="application/json" id="atlas-data">${data}</script>
 </body>
 </html>

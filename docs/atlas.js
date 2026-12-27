@@ -1,10 +1,10 @@
 // Without this file atlas.html still works: every color links to the painting it
 // leads to, further down the page. Here the two walls take over from those links.
-import {
-  closestColor, cover, distanceMap, edgeOf, headline, indexSwatches, rgbToLab, seenOn, stepOn, wallHTML, wallStyle, hexToRgb, inkOn
-} from './atlas-model.js?v=2';
+import { closestColor, headline, indexSwatches, seenOn, stepOn, wallHTML, wallStyle } from './atlas-model.js?v=2';
 import { mountExhibition } from './atlas-exhibition.js?v=1';
 import { mountPrints } from './atlas-prints.js?v=1';
+import { drain as drainSheets, sample, sheetOver } from './atlas-sheet.js?v=1';
+import { mountYours } from './atlas-yours.js?v=1';
 
 const root = document.documentElement;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -28,58 +28,16 @@ const refreshExhibition = mountExhibition(swatches, () => [...route, step.to.id]
 
 /* One color at a time */
 
-const samples = new Map();
-// Lab values for every pixel of a painting. Rejects when a browser will not let
-// the page read its own images, in which case the paintings simply stay whole.
-function sample(painting) {
-  if (!samples.has(painting.id)) samples.set(painting.id, (async () => {
-    const image = new Image();
-    image.src = painting.image.srcset?.split(' ')[0] ?? painting.image.src;
-    await image.decode();
-    const scale = Math.min(1, 640 / image.naturalWidth);
-    const width = Math.round(image.naturalWidth * scale), height = Math.round(image.naturalHeight * scale);
-    const canvas = Object.assign(document.createElement('canvas'), { width, height });
-    const context = canvas.getContext('2d', { willReadFrequently: true });
-    context.drawImage(image, 0, 0, width, height);
-    const { data } = context.getImageData(0, 0, width, height);
-    const labs = new Float32Array(width * height * 3);
-    for (let i = 0, p = 0; i < data.length; i += 4, p += 3) labs.set(rgbToLab(data[i], data[i + 1], data[i + 2]), p);
-    return { width, height, labs };
-  })());
-  return samples.get(painting.id);
-}
-
 const separations = new Map();
-// A sheet over one wall's painting that hides everything except its color.
 async function separate(side, swatch) {
   const art = walls[side].querySelector('.art');
-  const { width, height, labs } = await sample(swatch.painting);
+  const picture = await sample(swatch.painting);
   if (!art?.isConnected) return;
-  const canvas = Object.assign(document.createElement('canvas'), { width, height });
-  canvas.setAttribute('aria-hidden', 'true');
-  const context = canvas.getContext('2d');
-  const sheet = context.createImageData(width, height);
-  const map = distanceMap(labs, swatch.lab);
-  // Pale colors read against ink and dark colors against paper, like a print.
-  const [r, g, b] = hexToRgb(inkOn(swatch.hex) === '#000000' ? '#131311' : inkOn(swatch.hex));
-  for (let i = 0; i < sheet.data.length; i += 4) sheet.data.set([r, g, b, 0], i);
-  const edge = edgeOf(map);
-  let furthest = edge;
-  for (const distance of map) if (distance > furthest) furthest = distance;
-  const separation = {
-    amount: 0,
-    draw(amount) {
-      // Close in quickly on the color, then slowly where the shapes appear.
-      const reach = edge + (furthest / 0.58 - edge) * (1 - amount) ** 2.2;
-      for (let i = 0, p = 3; i < map.length; i++, p += 4) sheet.data[p] = amount && 255 * cover(map[i], reach);
-      context.putImageData(sheet, 0, 0);
-      separation.amount = amount;
-    }
-  };
+  const sheet = sheetOver(picture, swatch);
   // A quick second choice can overtake the first. Only one sheet may hang here.
   art.querySelector('canvas')?.remove();
-  art.append(canvas);
-  separations.set(side, separation);
+  art.append(sheet.canvas);
+  separations.set(side, sheet);
 }
 
 let isolated = false;
@@ -87,20 +45,9 @@ let motion = 0;
 let seen = false;
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
-async function drain(target, token, duration = 900) {
-  const sheets = [...separations.values()];
-  const starts = sheets.map(sheet => sheet.amount);
-  if (reducedMotion.matches) duration = 0;
-  const begun = performance.now();
-  for (;;) {
-    const t = duration ? Math.min(1, (performance.now() - begun) / duration) : 1;
-    const eased = t < .5 ? 2 * t * t : 1 - (2 - 2 * t) ** 2 / 2;
-    sheets.forEach((sheet, i) => sheet.draw(starts[i] + (target - starts[i]) * eased));
-    if (t === 1) return;
-    await new Promise(requestAnimationFrame);
-    if (token !== motion) return;
-  }
-}
+const drain = (target, token) => drainSheets([...separations.values()], target, {
+  duration: reducedMotion.matches ? 0 : 900, holds: () => token === motion
+});
 
 // After each step the paintings drain to the color they share, then fill again.
 async function reveal() {
@@ -305,6 +252,10 @@ stage.addEventListener('pointermove', async event => {
   for (const chip of stage.querySelectorAll('.chip')) chip.classList.toggle('is-under', chip.dataset.swatch === under);
 });
 stage.addEventListener('pointerleave', () => stage.querySelectorAll('.is-under').forEach(chip => chip.classList.remove('is-under')));
+
+// A color from a visitor's own photo ends at a painting, and the route starts there.
+// Only that painting's color is passed on, never the photo or anything from it.
+mountYours(paintings, swatches, id => show([id], { source: document.querySelector('.bring') }));
 
 /* The field */
 
