@@ -53,7 +53,7 @@ export function buildPage(game) {
   const discs = mysteries.map((mystery, i) => `        <li><button class="disc" type="button" data-id="${mystery.id}"><canvas aria-hidden="true"></canvas><span class="unseen">Detail ${i + 1}. ${escape(mystery.looks)}</span></button></li>`).join('\n');
   const ways = habits.map(({ id, title, note }) => {
     const mine = mysteries.filter(mystery => mystery.habit === id);
-    return `        <li data-habit="${id}"><h3>${escape(title)}</h3><p>${escape(note)}</p>${mine.length ? `<p class="tally" aria-label="0 of ${mine.length} found">${'<i></i>'.repeat(mine.length)}</p>` : ''}</li>`;
+    return `        <li data-habit="${id}"><h3>${escape(title)}</h3><p>${escape(note)}</p>${mine.length ? `<div class="tally" role="img" aria-label="0 of ${mine.length} found">${'<i></i>'.repeat(mine.length)}</div>` : ''}</li>`;
   }).join('\n');
   const plain = mysteries.map(mystery => {
     const { title, artist } = work.get(mystery.painting);
