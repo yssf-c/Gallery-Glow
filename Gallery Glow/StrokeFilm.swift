@@ -35,11 +35,13 @@ nonisolated struct StrokeFilm: Sendable {
     let settle: Double
     let chapters: [Chapter]
     let strokeCount: Int
-    /// Ready to copy to the GPU.
-    let values: [Float]
+    /// Ready to copy to the GPU. Several megabytes, so let go of them once they are there.
+    private(set) var values: [Float]
     /// When each stroke begins, and when the next pause begins, in session progress.
     let starts: [Double]
     let ends: [Double]
+    /// How long a hand takes over each stroke, in seconds.
+    private let hands: [Float]
     /// Canvas covered by all strokes before this one, in screens. One longer than the strokes.
     let coverage: [Float]
 
@@ -55,8 +57,12 @@ nonisolated struct StrokeFilm: Sendable {
         values = film.values
         starts = film.starts
         ends = film.ends
+        hands = film.hands
         coverage = film.coverage
     }
+
+    /// Call when the GPU has its own copy. Timing and seeking don't need the values.
+    mutating func releaseValues() { values = [] }
 
     /// Everything read from the file, gathered before the film exists.
     private struct Contents {
@@ -67,6 +73,7 @@ nonisolated struct StrokeFilm: Sendable {
         var values: [Float] = []
         var starts: [Double] = []
         var ends: [Double] = []
+        var hands: [Float] = []
         var coverage: [Float] = [0]
 
         init(_ reader: StrokeReader) throws {
@@ -107,6 +114,7 @@ nonisolated struct StrokeFilm: Sendable {
             values.reserveCapacity(count * StrokeFilm.floatsPerStroke)
             starts.reserveCapacity(count)
             ends.reserveCapacity(count)
+            hands.reserveCapacity(count)
             coverage.reserveCapacity(count + 1)
             var ticks = 0, covered = 0.0
             for index in 0..<count {
@@ -116,6 +124,7 @@ nonisolated struct StrokeFilm: Sendable {
                 starts.append(Double(ticks) / 4_000_000 * settle)
                 ticks += Int(reader.uint16(at + 34))
                 ends.append(Double(ticks) / 4_000_000 * settle)
+                hands.append(0.35 + length / 1400)
                 covered += Double(2 * width * (length + 2 * width)) / (3840 * 2160)
                 coverage.append(Float(covered))
             }
@@ -210,14 +219,10 @@ nonisolated struct CanvasDraw: Equatable, Sendable {
 }
 
 nonisolated extension StrokeFilm {
-    /// How long a hand takes over a stroke. In a long session the brush keeps this
-    /// speed and the pauses grow, instead of every stroke crawling.
-    private func handTime(_ stroke: Int) -> TimeInterval {
-        0.35 + Double(values[stroke * Self.floatsPerStroke + 11]) / 1400
-    }
-
+    /// In a long session the brush keeps the speed of a hand and the pauses grow,
+    /// instead of every stroke crawling.
     private func end(of stroke: Int, lasting seconds: TimeInterval) -> Double {
-        min(ends[stroke], starts[stroke] + handTime(stroke) / max(1, seconds))
+        min(ends[stroke], starts[stroke] + Double(hands[stroke]) / max(1, seconds))
     }
 
     /// The canvas at a moment of a session of this length. Always the same answer

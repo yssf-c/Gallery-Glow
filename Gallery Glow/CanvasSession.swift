@@ -119,10 +119,16 @@ nonisolated struct CanvasShelf {
 nonisolated struct CanvasPeek: Equatable, Sendable {
     /// Progress being looked at, or nil when the canvas shows the present.
     private(set) var progress: Double?
+    /// The last time someone used the remote.
+    private(set) var touched = Date.distantPast
     static let step = 0.1
+    /// Someone who has walked away should find the painting going on without them.
+    static let patience: TimeInterval = 90
 
     /// Right goes on to the next tenth and Left comes back. Never earlier than now.
-    mutating func move(forward: Bool, now: Double) {
+    mutating func move(forward: Bool, in session: CanvasSession, at time: Date) {
+        touched = time
+        let now = session.progress(at: time)
         let here = progress ?? now
         let tenth = here / Self.step
         // Skip a stop that is too close to notice.
@@ -131,7 +137,20 @@ nonisolated struct CanvasPeek: Equatable, Sendable {
         progress = goal > now + 0.001 ? goal : nil
     }
 
+    /// Any other button also shows that someone is there.
+    mutating func touch(at time: Date) { touched = time }
+
     mutating func end() { progress = nil }
+
+    /// Seconds until looking ahead ends by itself: when the painting gets there, or
+    /// when nobody has used the remote for a while. Nil when showing the present.
+    func remaining(in session: CanvasSession, at now: Date) -> TimeInterval? {
+        guard let progress else { return nil }
+        // If the clock was set back, start the wait again rather than wait for hours.
+        let patience = min(Self.patience, touched.addingTimeInterval(Self.patience).timeIntervalSince(now))
+        guard !session.isPaused else { return max(0, patience) }
+        return max(0, min(patience, session.time(at: progress, now: now).timeIntervalSince(now)))
+    }
 }
 
 nonisolated extension StrokeFilm {

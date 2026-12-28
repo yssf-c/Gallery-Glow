@@ -381,7 +381,16 @@ private struct CanvasView: View {
             peek.end()
             reveal()
         }
-        .onTapGesture { toggleControls() }
+        .task(id: PeekWatch(peek: peek, session: session, isActive: phase == .active)) {
+            // Looking ahead ends by itself, and the canvas quietly fades back to the present.
+            guard phase == .active, let left = peek.remaining(in: session, at: Date()) else { return }
+            do { try await Task.sleep(for: .seconds(left)) } catch { return }
+            peek.end()
+        }
+        .onTapGesture {
+            peek.touch(at: Date())
+            toggleControls()
+        }
         .onMoveCommand(perform: move)
         .onPlayPauseCommand(perform: togglePause)
         .onExitCommand {
@@ -447,9 +456,11 @@ private struct CanvasView: View {
 
     private func move(_ direction: MoveCommandDirection) {
         guard !failed else { return }
+        let now = Date()
+        peek.touch(at: now)
         switch direction {
-        case .right: peek.move(forward: true, now: session.progress(at: Date()))
-        case .left: peek.move(forward: false, now: session.progress(at: Date()))
+        case .right: peek.move(forward: true, in: session, at: now)
+        case .left: peek.move(forward: false, in: session, at: now)
         case .down: choosing = true
         case .up: toggleControls(); return
         default: return
@@ -479,6 +490,13 @@ private struct CanvasView: View {
         withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.4)) { controls = true }
         controlsID = UUID()
     }
+}
+
+/// Everything that decides when looking ahead is over.
+nonisolated private struct PeekWatch: Equatable {
+    let peek: CanvasPeek
+    let session: CanvasSession
+    let isActive: Bool
 }
 
 private struct CanvasCaption: View {

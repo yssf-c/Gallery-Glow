@@ -139,6 +139,19 @@ struct CanvasPlaybackTests {
         #expect(film.position(at: 0, lasting: 60) == .bare)
     }
 
+    @Test func playsOnWithoutTheValuesTheGPUHolds() {
+        var light = film
+        light.releaseValues()
+        #expect(light.values.isEmpty)
+        for step in 0...500 {
+            let progress = Double(step) / 500
+            #expect(light.position(at: progress, lasting: 3600) == film.position(at: progress, lasting: 3600))
+            #expect(light.nextChange(after: progress, lasting: 3600) == film.nextChange(after: progress, lasting: 3600))
+        }
+        let end = CanvasPosition(stroke: 40)
+        #expect(light.draws(from: .bare, to: end).draws == film.draws(from: .bare, to: end).draws)
+    }
+
     @Test func aStrokeTakesAsLongAsAHandDoes() {
         // In six hours the brush still moves at its own pace, then rests.
         let start = film.starts[5], seconds = 21_600.0
@@ -312,24 +325,63 @@ struct CanvasSessionTests {
         #expect(shelf.load() == nil)
     }
 
+    /// A thousand seconds long, so progress is easy to read.
+    private var evening: CanvasSession { CanvasSession(paintingID: "a", start: noon, finish: noon + 1000) }
+
     @Test func lookingAheadStopsAtTenthsAndNeverGoesBeforeNow() {
+        let session = evening
         var peek = CanvasPeek()
-        peek.move(forward: false, now: 0.34)
+        peek.move(forward: false, in: session, at: noon + 340)
         #expect(peek.progress == nil)
-        peek.move(forward: true, now: 0.34)
+        peek.move(forward: true, in: session, at: noon + 340)
         #expect(abs((peek.progress ?? 0) - 0.4) < 1e-9)
-        peek.move(forward: true, now: 0.34)
+        peek.move(forward: true, in: session, at: noon + 340)
         #expect(abs((peek.progress ?? 0) - 0.5) < 1e-9)
-        peek.move(forward: false, now: 0.34)
+        peek.move(forward: false, in: session, at: noon + 340)
         #expect(abs((peek.progress ?? 0) - 0.4) < 1e-9)
-        peek.move(forward: false, now: 0.34)
+        peek.move(forward: false, in: session, at: noon + 340)
         #expect(peek.progress == nil)
-        for _ in 0..<20 { peek.move(forward: true, now: 0.34) }
+        for _ in 0..<20 { peek.move(forward: true, in: session, at: noon + 340) }
         #expect(peek.progress == 1)
         peek.end()
         // A tenth that is almost here is skipped.
-        peek.move(forward: true, now: 0.385)
+        peek.move(forward: true, in: session, at: noon + 385)
         #expect(abs((peek.progress ?? 0) - 0.5) < 1e-9)
+    }
+
+    @Test func lookingAheadEndsWhenThePresentGetsThere() {
+        let session = evening
+        var peek = CanvasPeek()
+        #expect(peek.remaining(in: session, at: noon) == nil)
+        peek.move(forward: true, in: session, at: noon + 340)
+        // The painting reaches four tenths in a minute, before patience runs out.
+        #expect(abs((peek.remaining(in: session, at: noon + 340) ?? 0) - 60) < 1e-6)
+        #expect(peek.remaining(in: session, at: noon + 400) == 0)
+        #expect(peek.remaining(in: session, at: noon + 90_000) == 0)
+        // Finishing now brings the present closer.
+        var hurried = session
+        hurried.hurry(at: noon + 340, over: 11)
+        #expect(abs((peek.remaining(in: hurried, at: noon + 340) ?? 0) - 1) < 1e-6)
+        peek.end()
+        #expect(peek.remaining(in: session, at: noon + 340) == nil)
+    }
+
+    @Test func lookingAheadEndsWhenNobodyIsThere() {
+        var session = evening
+        var peek = CanvasPeek()
+        peek.move(forward: true, in: session, at: noon)
+        peek.move(forward: true, in: session, at: noon + 5)
+        #expect(peek.remaining(in: session, at: noon + 5) == CanvasPeek.patience)
+        #expect(peek.remaining(in: session, at: noon + 65) == 30)
+        peek.touch(at: noon + 65)
+        #expect(peek.remaining(in: session, at: noon + 65) == CanvasPeek.patience)
+        #expect(peek.remaining(in: session, at: noon + 156) == 0)
+        // The present doesn't move during a pause, but patience still runs out.
+        session.pause(at: noon + 65)
+        #expect(peek.remaining(in: session, at: noon + 65) == CanvasPeek.patience)
+        #expect(peek.remaining(in: session, at: noon + 156) == 0)
+        // A clock that was set back must not keep the look ahead open.
+        #expect(peek.remaining(in: session, at: noon - 9000) == CanvasPeek.patience)
     }
 }
 

@@ -14,8 +14,10 @@ nonisolated struct CanvasMaterials: @unchecked Sendable {
     enum Failure: Error { case unavailable }
 
     /// Reads, checks and unpacks off the main thread. A 4K artwork takes a moment.
+    /// `width` is the width of the screen, so the artwork is never drawn smaller
+    /// than it is loaded and needs no mipmaps.
     @concurrent static func load(_ painting: Painting, width: Int, device: any MTLDevice) async throws -> CanvasMaterials {
-        let film = try StrokeFilm.load(painting.id)
+        var film = try StrokeFilm.load(painting.id)
         try Task.checkCancellation()
         guard let brushURL = Bundle.main.url(forResource: "Canvas_Brush", withExtension: "bin", subdirectory: "Canvases")
                 ?? Bundle.main.url(forResource: "Canvas_Brush", withExtension: "bin"),
@@ -24,11 +26,12 @@ nonisolated struct CanvasMaterials: @unchecked Sendable {
               let strokes = film.values.withUnsafeBytes({ bytes in
                   bytes.baseAddress.flatMap { device.makeBuffer(bytes: $0, length: bytes.count, options: .storageModeShared) }
               }) else { throw Failure.unavailable }
+        film.releaseValues()
         try Task.checkCancellation()
         // The colors stay as they are in the file, like the strokes and the screen.
         let artwork = try MTKTextureLoader(device: device).newTexture(cgImage: image, options: [
             .SRGB: NSNumber(value: false),
-            .generateMipmaps: NSNumber(value: true),
+            .generateMipmaps: NSNumber(value: false),
             .textureUsage: NSNumber(value: MTLTextureUsage.shaderRead.rawValue),
         ])
         let brush = try brushTexture(Data(contentsOf: brushURL), device: device, queue: queue)
@@ -57,6 +60,12 @@ nonisolated struct CanvasMaterials: @unchecked Sendable {
 /// Metal calls back on its own thread, so this closure must not belong to the main actor.
 nonisolated private func whenCompleted(_ commands: any MTLCommandBuffer, _ action: @escaping @Sendable () -> Void) {
     commands.addCompletedHandler { _ in action() }
+}
+
+/// One step toward a goal, landing on it exactly.
+nonisolated private func approach<Value: BinaryFloatingPoint>(_ goal: Value, from here: Value, by most: Value) -> Value {
+    if abs(goal - here) <= most { return goal }
+    return goal > here ? here + most : here - most
 }
 
 /// Matches `CanvasStrokeUniforms` in BlankCanvas.metal.
@@ -259,8 +268,11 @@ final class CanvasSurfaceView: UIView {
     private var renderer: CanvasRenderer?
     /// The canvas on screen. With Reduce Motion, the passage that is fading out.
     private var front: CanvasRenderer.Layer?
-    /// The present while looking ahead. With Reduce Motion, the passage fading in.
+    /// The present while looking ahead, and nothing otherwise: at 4K a canvas takes
+    /// 50 MB. With Reduce Motion, the passage fading in.
     private var back: CanvasRenderer.Layer?
+    /// With Reduce Motion, how much of `back` is on screen, and when that was drawn.
+    private var blend: (share: Double, at: CFTimeInterval)?
     private var isPresentKept = false
     private var isRewinding = false
     /// How far the picture on screen had settled, so the very last step is shown too.
@@ -318,6 +330,7 @@ final class CanvasSurfaceView: UIView {
         renderer = CanvasRenderer(materials: materials, width: Int(size.width), height: Int(size.height))
         front = renderer?.makeLayer()
         back = nil
+        blend = nil
         isPresentKept = false
         returnBegan = nil
         guard front != nil else { return fail() }
@@ -336,7 +349,8 @@ final class CanvasSurfaceView: UIView {
         guard let scene else { return }
         if scene.reduceMotion != old?.reduceMotion {
             // The second canvas means something else in the other mode.
-            back?.position = nil
+            back = nil
+            blend = nil
             isPresentKept = false
             returnBegan = nil
             journey = nil
@@ -390,21 +404,31 @@ final class CanvasSurfaceView: UIView {
             if back == nil { back = renderer.makeLayer() }
             if let back { renderer.copy(front, to: back, in: commands); isPresentKept = true }
         } else if scene.peek == nil, isPresentKept, let back {
+            // The painting went on meanwhile. Catch up out of sight, then fade to it.
+            let position = film.position(at: present, lasting: length).keeping(back.position)
+            guard renderer.paint(back, to: position, upTo: 3, in: commands) else {
+                return finish(commands, showing: false) { _ in }
+            }
             let clock = CACurrentMediaTime(), began = returnBegan ?? clock
             returnBegan = began
             let share = min(1, (clock - began) / 0.6)
             if share < 1 {
-                let settle = film.settling(at: shown ?? present)
+                let (from, to) = (film.settling(at: shown ?? present), film.settling(at: present))
                 finish(commands, showing: true) { texture in
-                    renderer.show(front, fadingTo: back, by: Float(share), settle: settle * Float(1 - share), on: texture, in: commands)
+                    renderer.show(front, fadingTo: back, by: Float(share), settle: from + (to - from) * Float(share), on: texture, in: commands)
                 }
                 return
             }
-            renderer.copy(back, to: front, in: commands)
+            // The commands keep the old canvas until the GPU has finished with it.
+            self.front = back
+            self.back = nil
             isPresentKept = false
+            finish(commands, showing: false) { _ in }
             shown = present
             journey = nil
             needsShow = true
+            returnBegan = nil
+            return
         }
         returnBegan = nil
 
@@ -456,30 +480,62 @@ final class CanvasSurfaceView: UIView {
         return shown ?? goal
     }
 
-    /// Reduce Motion: whole passages fade in, and nothing moves.
+    /// Reduce Motion: whole passages fade in, and nothing moves. A jump, such as looking
+    /// ahead, is a slow fade too: one canvas is always hidden before it is painted on.
     private func fade(_ scene: CanvasScene, _ renderer: CanvasRenderer, _ front: CanvasRenderer.Layer) {
         guard let commands = renderer.makeCommands() else { return }
         if back == nil { back = renderer.makeLayer() }
         guard let back else { return fail() }
-        let film = renderer.film, length = scene.session.duration
+        let film = renderer.film, length = scene.session.duration, clock = CACurrentMediaTime()
         let progress = scene.peek ?? scene.session.progress(at: Date())
         let passage = film.passage(at: progress)
         let (first, last) = (film.position(at: passage.lowerBound, lasting: length), film.position(at: passage.upperBound, lasting: length))
-        if front.position != first, back.position == first {
-            // The passage that faded in is the one the next begins from.
-            swap(&self.front, &self.back)
-            commands.commit()
-            return
-        }
-        let isReady = renderer.paint(front, to: first, upTo: 3, in: commands)
-            && renderer.paint(back, to: last, upTo: 3, in: commands)
-        let share = (progress - passage.lowerBound) / max(1e-9, passage.upperBound - passage.lowerBound)
-        let fade = Float(share * share * (3 - 2 * share))
         shown = progress
-        finish(commands, showing: isReady) { texture in
-            renderer.show(front, fadingTo: back, by: fade, settle: film.settling(at: progress), on: texture, in: commands)
+
+        guard let blend else {
+            // Nothing is on screen yet, so both can be painted straight away.
+            if renderer.paint(front, to: first, upTo: 3, in: commands), renderer.paint(back, to: last, upTo: 3, in: commands) {
+                self.blend = (0, clock)
+                shownSettle = film.settling(at: progress)
+            }
+            return finish(commands, showing: false) { _ in }
         }
-        guard isReady else { return }
+
+        // Where the fade is going: into this passage, or out of an older one.
+        let part = (progress - passage.lowerBound) / max(1e-9, passage.upperBound - passage.lowerBound)
+        let isHere = front.position == first && back.position == last
+        let goal: Double
+        if isHere {
+            goal = part * part * (3 - 2 * part)
+        } else if front.position == first {
+            goal = 0
+        } else {
+            goal = back.position == first || blend.share >= 0.5 ? 1 : 0
+        }
+        if !isHere, blend.share == goal {
+            if goal == 1 {
+                // The canvas that faded in is the one to go on from.
+                swap(&self.front, &self.back)
+                self.blend = (0, clock)
+                return finish(commands, showing: false) { _ in }
+            }
+            // The back is hidden now. It becomes the start of this passage, or its end.
+            renderer.paint(back, to: front.position == first ? last : first, upTo: 3, in: commands)
+            self.blend = (0, clock)
+            return finish(commands, showing: false) { _ in }
+        }
+
+        // No fade is ever faster than a second and a half, whatever was asked for.
+        let most = min(0.1, max(0, clock - blend.at)) / 1.5
+        let share = approach(goal, from: blend.share, by: most)
+        let settleGoal = film.settling(at: progress)
+        let settle = approach(settleGoal, from: shownSettle, by: Float(most))
+        self.blend = (share, clock)
+        shownSettle = settle
+        finish(commands, showing: true) { texture in
+            renderer.show(front, fadingTo: back, by: Float(share), settle: settle, on: texture, in: commands)
+        }
+        guard isHere, share == goal, settle == settleGoal, !needsShow else { return }
         let isStill = scene.peek != nil || scene.session.isPaused || progress >= 1
         sleep(for: isStill ? .infinity : max(0.13, min(1, (passage.upperBound - passage.lowerBound) * length / 200)))
     }
@@ -496,7 +552,7 @@ final class CanvasSurfaceView: UIView {
         }
         framesInFlight += 1
         whenCompleted(commands) { [weak self] in
-            Task { @MainActor in self?.framesInFlight -= 1 }
+            Task { @MainActor [weak self] in self?.framesInFlight -= 1 }
         }
         commands.commit()
     }
