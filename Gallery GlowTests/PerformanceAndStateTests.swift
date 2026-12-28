@@ -302,6 +302,25 @@ struct PerformanceAndStateTests {
         #expect(downsampleImage(named: "Hopper/Nighthawks", to: .zero) == nil)
     }
 
+    @Test("Every clue ships a small JPEG and crops to the original pixel bounds")
+    func shippedClues() throws {
+        for mystery in Mystery.all {
+            let name = "Clue-" + mystery.id
+            let url = Bundle.main.url(forResource: name, withExtension: "jpg", subdirectory: "Clues")
+                ?? Bundle.main.url(forResource: name, withExtension: "jpg")
+            let file = try #require(url)
+            let tile = try #require(UIImage(contentsOfFile: file.path)?.cgImage)
+            let painting = try #require(mystery.work)
+            let master = try shippedSize(of: painting, suffix: "")
+            let radius = master.width * mystery.r
+            let area = CGRect(x: master.width * mystery.x - radius, y: master.height * mystery.y - radius,
+                              width: radius * 2, height: radius * 2).integral
+            let piece = try #require(artworkPiece(of: mystery)?.cgImage)
+            #expect(CGSize(width: piece.width, height: piece.height) == area.size)
+            #expect(tile.width <= piece.width + 48 && tile.height <= piece.height + 48)
+        }
+    }
+
     @Test("Every painting ships variants that keep grids and 1080p screens off the master")
     func shippedVariants() throws {
         for painting in PaintingData.shared.allPaintings {

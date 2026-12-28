@@ -69,7 +69,7 @@ nonisolated private struct ArtworkFile {
     }
 }
 
-nonisolated let artworkLog = OSLog(subsystem: "com.galleryglow", category: .pointsOfInterest)
+nonisolated private let artworkLog = OSLog(subsystem: "com.galleryglow", category: .pointsOfInterest)
 
 /// Tools/Art/clues.py copies the original JPEG blocks around each clue. Trim
 /// the padding after decoding so the visible pixels keep their neighbors.
@@ -91,7 +91,11 @@ nonisolated func artworkPiece(of mystery: Mystery) -> UIImage? {
         guard CGRect(x: 0, y: 0, width: tile.width, height: tile.height).contains(local) else { return nil }
         return tile.cropping(to: local)
     }
-    guard let crop = paddedCrop() ?? master.fullImage()?.cgImage?.cropping(to: area),
+    let tile = paddedCrop()
+    if tile == nil {
+        os_signpost(.event, log: artworkLog, name: "Missing clue tile", signpostID: id)
+    }
+    guard let crop = tile ?? master.fullImage()?.cgImage?.cropping(to: area),
           let context = CGContext(data: nil, width: crop.width, height: crop.height, bitsPerComponent: 8, bytesPerRow: 0,
                                   space: CGColorSpace(name: CGColorSpace.displayP3) ?? CGColorSpaceCreateDeviceRGB(),
                                   bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
