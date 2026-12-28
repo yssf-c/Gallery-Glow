@@ -7,6 +7,7 @@
 
 import Foundation
 import ImageIO
+import os
 import SwiftUI
 import UIKit
 
@@ -68,15 +69,29 @@ nonisolated private struct ArtworkFile {
     }
 }
 
-/// One circle of a painting for "Where is this?", copied from the master at full
-/// detail. A plain crop would keep the whole 30 MB bitmap alive behind it.
+nonisolated let artworkLog = OSLog(subsystem: "com.galleryglow", category: .pointsOfInterest)
+
+/// Tools/Art/clues.py copies the original JPEG blocks around each clue. Trim
+/// the padding after decoding so the visible pixels keep their neighbors.
 nonisolated func artworkPiece(of mystery: Mystery) -> UIImage? {
-    guard let whole = artworkFileURL(named: mystery.painting).flatMap({ ArtworkFile(url: $0) })?.fullImage()?.cgImage
-    else { return nil }
-    let width = CGFloat(whole.width), radius = width * mystery.r
-    let area = CGRect(x: width * mystery.x - radius, y: CGFloat(whole.height) * mystery.y - radius,
+    let id = OSSignpostID(log: artworkLog)
+    os_signpost(.begin, log: artworkLog, name: "Mystery crop", signpostID: id)
+    defer { os_signpost(.end, log: artworkLog, name: "Mystery crop", signpostID: id) }
+    guard let master = artworkFileURL(named: mystery.painting).flatMap({ ArtworkFile(url: $0) }) else { return nil }
+    let width = master.pixelSize.width, radius = width * mystery.r
+    let area = CGRect(x: width * mystery.x - radius, y: master.pixelSize.height * mystery.y - radius,
                       width: radius * 2, height: radius * 2).integral
-    guard let crop = whole.cropping(to: area),
+    let name = "Clue-" + mystery.id
+    let url = Bundle.main.url(forResource: name, withExtension: "jpg", subdirectory: "Clues")
+        ?? Bundle.main.url(forResource: name, withExtension: "jpg")
+    func paddedCrop() -> CGImage? {
+        guard let url, let tile = ArtworkFile(url: url)?.fullImage()?.cgImage else { return nil }
+        func origin(_ value: CGFloat) -> CGFloat { max(0, (floor(value / 16) - 1) * 16) }
+        let local = area.offsetBy(dx: -origin(area.minX), dy: -origin(area.minY))
+        guard CGRect(x: 0, y: 0, width: tile.width, height: tile.height).contains(local) else { return nil }
+        return tile.cropping(to: local)
+    }
+    guard let crop = paddedCrop() ?? master.fullImage()?.cgImage?.cropping(to: area),
           let context = CGContext(data: nil, width: crop.width, height: crop.height, bitsPerComponent: 8, bytesPerRow: 0,
                                   space: CGColorSpace(name: CGColorSpace.displayP3) ?? CGColorSpaceCreateDeviceRGB(),
                                   bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
@@ -397,11 +412,15 @@ actor PaintingImageLoader {
         let ticket = DecodeTicket()
         let operation = BlockOperation { [decode, cache] in
             guard ticket.start() else { return }
+            let id = OSSignpostID(log: artworkLog)
+            os_signpost(.begin, log: artworkLog, name: "Artwork decode", signpostID: id,
+                        "%ld x %ld", request.pixelWidth, request.pixelHeight)
             let image = autoreleasepool {
                 let image = decode(request)
                 if let image { cache.insert(image, for: request) }
                 return image
             }
+            os_signpost(.end, log: artworkLog, name: "Artwork decode", signpostID: id)
             Task(priority: .userInitiated) { await self.finish(request, with: image) }
         }
         operation.queuePriority = priority

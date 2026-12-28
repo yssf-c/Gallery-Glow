@@ -489,18 +489,22 @@ private struct MysteryLamp: ViewModifier {
     }
 }
 
-/// Cuts one piece at a time, so a single full-size bitmap is held at most, and
-/// only while its piece is copied out.
+/// Serializes crops, including the full-size fallback for a missing clue.
 private actor MysteryPieces {
     static let shared = MysteryPieces()
     private let pieces = NSCache<NSString, UIImage>()
 
-    init() { pieces.countLimit = 8 }
+    init() {
+        pieces.countLimit = 8
+        pieces.totalCostLimit = 6 * 1024 * 1024
+    }
 
     func piece(of mystery: Mystery) -> UIImage? {
         if let piece = pieces.object(forKey: mystery.id as NSString) { return piece }
         guard !Task.isCancelled, let piece = autoreleasepool(invoking: { artworkPiece(of: mystery) }) else { return nil }
-        pieces.setObject(piece, forKey: mystery.id as NSString)
+        if let bitmap = piece.cgImage {
+            pieces.setObject(piece, forKey: mystery.id as NSString, cost: bitmap.bytesPerRow * bitmap.height)
+        }
         return piece
     }
 }

@@ -105,6 +105,10 @@ for name, sample in pigments.items():
             or not isinstance(light, (float, int)) or not 0 <= light <= 1):
         errors.append(f'{name}: invalid palette or luminance')
 
+cases = json.loads((ROOT / 'Gallery Glow/Cases.json').read_text())['cases']
+if {p.name for p in (ROOT / 'Gallery Glow/Clues').glob('*.jpg')} != {f"Clue-{c['id']}.jpg" for c in cases}:
+    errors.append('Check the mystery crops with Tools/Art/clues.py')
+
 # The color atlas is generated from the catalog, its palettes and the images in
 # docs/anatomy.html. Node is on the CI runner; without it, say what was skipped.
 if shutil.which('node'):
