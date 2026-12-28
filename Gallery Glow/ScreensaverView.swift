@@ -29,6 +29,8 @@ struct ScreensaverView: View {
     @State private var maskID: String?
     @State private var unavailable = false
     @State private var imageFailed = false
+    @State private var inspecting = false
+    private var look: CloseLook? { CloseLook.catalog[painting.id] }
     private let loader: PaintingImageLoader
 
     init(painting: Painting, loader: PaintingImageLoader = .shared) {
@@ -38,12 +40,16 @@ struct ScreensaverView: View {
 
     private var recipe: ArtRecipe? { ArtRecipe.catalog[painting.imageName] }
 
-    private var wantsMotion: Bool {
-        prefersLive && !reduceMotion && !imageFailed && scenePhase == .active && recipe != nil
+    // Keep the current mask through short interruptions (Siri, Control Center
+    // or the location prompt). Only the active scene spends GPU time on it.
+    private var wantsMask: Bool {
+        prefersLive && !reduceMotion && !imageFailed && scenePhase != .background && recipe != nil
     }
 
+    private var wantsMotion: Bool { wantsMask && scenePhase == .active }
+
     private var motion: LivingArt? {
-        guard wantsMotion, maskID == painting.id, let recipe, let flow else { return nil }
+        guard wantsMask, maskID == painting.id, let recipe, let flow else { return nil }
         return LivingArt(recipe: recipe, mask: flow, weather: weather.conditions(local.conditions))
     }
 
@@ -55,15 +61,16 @@ struct ScreensaverView: View {
     }
 
     private func remote(_ direction: MoveCommandDirection) {
-        guard !imageFailed, recipe != nil else { return }
+        guard !imageFailed, !askingForLocation, recipe != nil else { return }
         controlsID = UUID()
+        if direction == .left || direction == .right { inspecting = false }
         switch direction {
         case .left:
             prefersLive = false
             weather = .clear
         case .right:
             prefersLive = true
-        case .down where motion != nil:
+        case .down where motion != nil && !inspecting:
             switch weather {
             case .clear: weather = .overcast
             case .overcast: weather = .rain
@@ -78,7 +85,7 @@ struct ScreensaverView: View {
         flow = nil
         maskID = nil
         unavailable = false
-        guard wantsMotion else { return }
+        guard wantsMask else { return }
         guard ArtRenderer.available, let url = recipe?.maskURL,
               let loaded = await ArtRenderer.loadMask(url) else {
             if !Task.isCancelled { unavailable = true }
@@ -93,7 +100,7 @@ struct ScreensaverView: View {
         // Never read `hud` properties here. Only the overlay may depend on them,
         // so showing or hiding text leaves the artwork alone.
         ScreensaverArtwork(painting: painting, loader: loader, motion: motion,
-                           onFailureChange: { imageFailed = $0 })
+                           detail: inspecting ? look : nil, onFailureChange: { imageFailed = $0 })
             .overlay(alignment: .bottom) {
                 ScreensaverHUDView(
                     painting: painting,
@@ -101,23 +108,28 @@ struct ScreensaverView: View {
                     imageFailed: imageFailed,
                     live: motion != nil,
                     weather: recipe.map { weather.label(for: $0) } ?? "",
-                    message: modeMessage
+                    message: modeMessage,
+                    detail: inspecting ? look : nil,
+                    canInspect: look != nil
                 )
             }
             .ignoresSafeArea()
             .accessibilityElement(children: .contain)
             .accessibilityIdentifier("painting-screensaver")
             .accessibilityLabel("\(painting.title), \(painting.artistName)")
+            .accessibilityValue(inspecting ? (look?.note ?? "Close look") : (motion == nil ? "Original" : "Live"))
+            .accessibilityHint("Select toggles a close look. Play/Pause shows artwork information.")
+            .accessibilityAction(named: Text("Artwork information")) { hud.showInfo.toggle() }
             .task(id: controlsID) {
                 hud.showControls = true
                 do { try await Task.sleep(for: .seconds(5)) } catch { return }
                 hud.showControls = false
             }
-            .task(id: wantsMotion ? painting.id : nil) { await prepareMotion() }
+            .task(id: wantsMask ? painting.id : nil) { await prepareMotion() }
             .onChange(of: weather == .local, initial: true) { _, enabled in local.selectLocal(enabled) }
             .onDisappear { local.selectLocal(false) }
-            .task(id: motion != nil && weather == .local ? local.revision : nil) {
-                if motion != nil && weather == .local { await local.refresh() }
+            .task(id: wantsMotion && motion != nil && weather == .local ? local.revision : nil) {
+                if wantsMotion && motion != nil && weather == .local { await local.refresh() }
             }
             .onChange(of: painting.id) { _, _ in controlsID = UUID() }
             .onChange(of: local.status) { _, _ in controlsID = UUID() }
@@ -132,35 +144,48 @@ struct ScreensaverView: View {
             .defaultFocus($hasRemoteFocus, true)
             .focusEffectDisabled()
             .onChange(of: scenePhase, initial: true) { _, phase in
-                hasRemoteFocus = phase == .active && !imageFailed
+                hasRemoteFocus = phase == .active && !imageFailed && !askingForLocation
             }
             .onChange(of: imageFailed) { _, failed in
-                hasRemoteFocus = scenePhase == .active && !failed
+                hasRemoteFocus = scenePhase == .active && !failed && !askingForLocation
+                if failed { inspecting = false }
             }
-            .task(id: scenePhase == .active && !imageFailed) {
-                guard scenePhase == .active, !imageFailed else { return }
+            .task(id: scenePhase == .active && !imageFailed && !askingForLocation) {
+                guard scenePhase == .active, !imageFailed, !askingForLocation else { return }
                 // See GradientScreensaverView. The location alert keeps its focus.
                 for _ in 0..<15 {
                     if !hasRemoteFocus && !askingForLocation { hasRemoteFocus = true }
                     do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
                 }
             }
+            .onTapGesture {
+                guard !imageFailed, !askingForLocation, look != nil else { return }
+                inspecting.toggle()
+                controlsID = UUID()
+            }
             .onMoveCommand(perform: remote)
             .onPlayPauseCommand {
                 hud.showInfo.toggle()
             }
             .onExitCommand {
-                dismiss()
+                guard !askingForLocation else { return }
+                if inspecting {
+                    inspecting = false
+                    controlsID = UUID()
+                } else {
+                    dismiss()
+                }
             }
     }
 }
 
 // MARK: - Artwork
 
-private struct ScreensaverArtwork: View {
+struct ScreensaverArtwork: View {
     let painting: Painting
     let loader: PaintingImageLoader
     let motion: LivingArt?
+    var detail: CloseLook? = nil
     let onFailureChange: (Bool) -> Void
 
     var body: some View {
@@ -180,7 +205,7 @@ private struct ScreensaverArtwork: View {
                 // Fill for 16:9-ish images, fit for others
                 PaintingImage(painting.imageName, contentMode: shouldFillScreen ? .fill : .fit,
                               targetSize: geometry.size, allowsRetry: true, loader: loader,
-                              motion: motion, onFailureChange: onFailureChange)
+                              motion: motion, detail: detail, onFailureChange: onFailureChange)
                     .frame(width: geometry.size.width, height: geometry.size.height)
                     .clipped()
             }
@@ -301,6 +326,8 @@ private struct ScreensaverHUDView: View {
     let live: Bool
     let weather: String
     let message: String?
+    let detail: CloseLook?
+    let canInspect: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -329,8 +356,25 @@ private struct ScreensaverHUDView: View {
                 .transition(.opacity)
             }
             if (hud.showControls || hud.showInfo) && !imageFailed {
-                ArtModeBar(live: live, weather: weather, message: message)
+                if let detail {
+                    VStack(spacing: 10) {
+                        Text(detail.note)
+                            .font(.system(size: 30, weight: .medium))
+                            .multilineTextAlignment(.center)
+                            .accessibilityIdentifier("painting-detail")
+                        Text("Select for the full painting")
+                            .font(.caption)
+                    }
+                    .foregroundStyle(.white)
+                    .padding(.vertical, 18)
+                    .padding(.horizontal, 32)
+                    .background(.black.opacity(0.83), in: RoundedRectangle(cornerRadius: 20))
+                    .frame(maxWidth: 1160)
                     .transition(.opacity)
+                } else {
+                    ArtModeBar(live: live, weather: weather, message: message, canInspect: canInspect)
+                        .transition(.opacity)
+                }
             }
         }
         .padding(.bottom, 60)

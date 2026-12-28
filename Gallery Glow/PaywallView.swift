@@ -42,7 +42,7 @@ struct PaywallView: View {
                             .foregroundStyle(GalleryTheme.secondary)
 
                         VStack(alignment: .leading, spacing: 17) {
-                            benefit("Every painting, beautifully full screen", icon: "rectangle.inset.filled")
+                            benefit("All paintings, guided exhibitions, and the casebook", icon: "rectangle.inset.filled")
                             benefit("Five living, ambient color scenes", icon: "circle.lefthalf.filled")
                             benefit("Future additions to the collection", icon: "square.grid.2x2")
                             if purchases.offer?.familyShareable == true {

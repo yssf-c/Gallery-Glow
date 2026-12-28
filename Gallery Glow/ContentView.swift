@@ -61,7 +61,11 @@ private struct GalleryPresentation: ViewModifier {
             )) {
                 Group {
                     if let selection = session.selection {
-                        ScreensaverPresentation(selection: selection).id(selection.id)
+                        ScreensaverPresentation(selection: selection)
+                            .id(selection.id)
+                            .task(id: session.timer.run) { [run = session.timer.run] in
+                                await session.waitForViewingTimer(run)
+                            }
                     } else {
                         PaywallView(purchases: session.purchases, painting: paywallPainting,
                                     onClose: session.dismissPresentation)
@@ -80,7 +84,10 @@ private struct GalleryPresentation: ViewModifier {
     }
 
     private var paywallPainting: Painting {
+        if case .exhibition(let show) = session.pendingSelection { return show.stops[0].painting }
         if case .painting(let painting) = session.pendingSelection { return painting }
+        if case .canvas(let painting) = session.pendingSelection, let work = painting ?? StrokeFilm.paintings.first { return work }
+        // Naming a painting from the casebook would give an answer away.
         return PaintingData.shared.painting(named: "Botticelli/Birth_of_Venus") ?? paintingOfTheDay
     }
 }
@@ -95,7 +102,7 @@ private struct GalleryLifecycle: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onOpenURL { session.open($0) }
-            .onChange(of: session.selection != nil) { _, _ in updateIdleTimer() }
+            .onChange(of: session.keepsAwake) { _, _ in updateIdleTimer() }
             .onChange(of: scenePhase) { _, _ in updateIdleTimer() }
             .task(id: scenePhase) {
                 guard scenePhase == .active else { return }
@@ -134,7 +141,7 @@ private struct GalleryLifecycle: ViewModifier {
     }
 
     private func updateIdleTimer() {
-        UIApplication.shared.isIdleTimerDisabled = session.selection != nil && scenePhase == .active
+        UIApplication.shared.isIdleTimerDisabled = session.keepsAwake && scenePhase == .active
     }
 
     private func refreshDay() {
@@ -154,6 +161,9 @@ private struct GalleryHomeScrollView: View {
                 GalleryMasthead()
                 PaintingOfTheDaySection(painting: paintingOfTheDay)
                 RecentlyUsedSection()
+                MysterySection(paintingOfTheDay: paintingOfTheDay)
+                BlankCanvasSection(paintingOfTheDay: paintingOfTheDay)
+                ExhibitionsSection()
                 DirectorsCutSection(paintings: PaintingData.shared.directorsCut)
                 ArtistsSection(artists: PaintingData.shared.artists)
                 GradientsSection()
@@ -176,6 +186,7 @@ private struct GalleryMasthead: View {
             HStack {
                 GalleryEyebrow("Your private art collection")
                 Spacer()
+                ViewingTimerButton()
                 LifetimePassButton()
             }
             HStack(alignment: .bottom, spacing: 50) {
@@ -195,6 +206,36 @@ private struct GalleryMasthead: View {
             }
         }
         .padding(.horizontal, 64)
+    }
+}
+
+private struct ViewingTimerButton: View {
+    @Environment(GallerySession.self) private var session
+    @State private var choosing = false
+
+    var body: some View {
+        Button { choosing = true } label: {
+            HStack(spacing: 12) {
+                Image(systemName: "timer")
+                Text(session.timer.next?.label ?? "Timer")
+            }
+            .font(.system(size: 20, weight: .medium))
+        }
+        .buttonStyle(GalleryButtonStyle())
+        .accessibilityIdentifier("viewing-timer")
+        .accessibilityLabel("Viewing timer")
+        .accessibilityValue(session.timer.next?.label ?? "Off")
+        .confirmationDialog("Viewing timer", isPresented: $choosing, titleVisibility: .visible) {
+            ForEach(ViewingTimer.Length.allCases, id: \.rawValue) { length in
+                Button(length.label) { session.timer.next = length }
+            }
+            if session.timer.next != nil {
+                Button("Turn off timer") { session.timer.next = nil }
+            }
+            Button("Cancel", role: .cancel) { }
+        } message: {
+            Text("Return to the gallery after your next full-screen viewing. The timer starts when the art opens and runs just once.")
+        }
     }
 }
 
@@ -288,7 +329,10 @@ struct RecentlyUsedSection: View {
                                 Group {
                                     switch selection {
                                     case .painting(let painting): DirectorsCutCard(painting: painting)
+                                    case .exhibition(let show): ExhibitionCard(exhibition: show)
                                     case .gradient(let palette): GradientCard(palette: palette)
+                                    // Never recorded. See `recordAsRecent`.
+                                    case .casebook, .canvas: EmptyView()
                                     }
                                 }
                                 .frame(width: 400)
@@ -322,7 +366,7 @@ struct DirectorsCutSection: View {
                         .accessibilityLabel("\(painting.title), \(painting.artistName), \(String(painting.year))")
                 }
             } header: {
-                GallerySectionHeading(number: "01", title: "Director’s Cut", detail: "\(paintings.count) selected works",
+                GallerySectionHeading(number: "02", title: "Director’s Cut", detail: "\(paintings.count) selected works",
                                       horizontalPadding: 0)
                     .padding(.bottom, -6) // 34 points above the first row.
             }
@@ -370,7 +414,7 @@ struct ArtistsSection: View {
                         .id(artist.id)
                 }
             } header: {
-                GallerySectionHeading(number: "02", title: "The Artists", detail: "Behind the brushstrokes",
+                GallerySectionHeading(number: "03", title: "The Artists", detail: "Behind the brushstrokes",
                                       horizontalPadding: 0)
                     .padding(.bottom, -6) // 34 points above the first row.
             }
@@ -416,7 +460,7 @@ struct GradientsSection: View {
                         .accessibilityIdentifier("gradient-card-\(palette.id)")
                 }
             } header: {
-                GallerySectionHeading(number: "03", title: "Color in Motion", detail: "A change of atmosphere",
+                GallerySectionHeading(number: "04", title: "Color in Motion", detail: "A change of atmosphere",
                                       horizontalPadding: 0)
                     .padding(.bottom, -6) // 34 points above the first row.
             }

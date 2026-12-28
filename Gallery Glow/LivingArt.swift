@@ -1,5 +1,6 @@
 import Foundation
 import Metal
+import QuartzCore
 import SwiftUI
 import UIKit
 
@@ -73,42 +74,52 @@ enum ArtRenderer {
 // overflow. Shader bounds and masks therefore both cover the full original.
 struct PaintingMotion: ViewModifier {
     let art: LivingArt?
-    @State private var start = Date()
-    @State private var previous: ArtConditions = .clear
-    @State private var weatherChanged = Date.distantPast
-
     @ViewBuilder func body(content: Content) -> some View {
         if let art {
-            TimelineView(.animation(minimumInterval: 1.0 / 30)) { tick in
-                let date = tick.date
-                // Keep single-precision shader inputs stable even after days on display.
-                let elapsed = max(0, date.timeIntervalSince(start))
-                let seconds = elapsed.truncatingRemainder(dividingBy: 200 * Double.pi)
-                let fade = Float(min(1, elapsed * 2))
-                let progress = Float(min(1, max(0, date.timeIntervalSince(weatherChanged) / 1.25)))
-                let r = art.recipe
-                let weather = art.weather
-                let phase = weather.sunPhase(at: date)
-                let cloud = previous.cloud + (weather.cloud - previous.cloud) * progress
-                let rain = previous.rain + (weather.rain - previous.rain) * progress
-                let wind = previous.wind + (weather.wind - previous.wind) * progress
-                content.layerEffect(
-                    ShaderLibrary.livingGallery(
-                        .boundingRect, .image(art.mask),
-                        .float4(Float(r.id), r.horizon / 170, r.center / 300, r.travel / 300),
-                        .float4(Float(seconds), phase, cloud, rain),
-                        .float2(wind, fade)
-                    ),
-                    maxSampleOffset: CGSize(width: 14, height: 14)
-                )
-            }
-            .onAppear { start = Date() }
-            .onChange(of: art.weather) { old, _ in
-                previous = old
-                weatherChanged = Date()
-            }
+            content.modifier(ActivePaintingMotion(art: art))
         } else {
             content
+        }
+    }
+}
+
+// Scope playback state to the live branch. Reactivating a still painting
+// starts at zero strength with the selected weather, even on frame one.
+private struct ActivePaintingMotion: ViewModifier {
+    let art: LivingArt
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var clock = PaintingClock(startingAt: CACurrentMediaTime())
+    @State private var transition: WeatherTransition
+
+    init(art: LivingArt) {
+        self.art = art
+        _transition = State(initialValue: WeatherTransition(art.weather))
+    }
+
+    func body(content: Content) -> some View {
+        TimelineView(.animation(minimumInterval: 1.0 / 30, paused: scenePhase != .active)) { tick in
+            let date = tick.date
+            // Keep single-precision shader inputs stable even after days on display.
+            let elapsed = clock.elapsed(at: CACurrentMediaTime())
+            let seconds = elapsed.truncatingRemainder(dividingBy: 200 * Double.pi)
+            let fade = Float(min(1, elapsed * 2))
+            let r = art.recipe
+            let light = transition.sample(at: date, time: elapsed)
+            content.layerEffect(
+                ShaderLibrary.livingGallery(
+                    .boundingRect, .image(art.mask),
+                    .float4(Float(r.id), r.horizon / 170, r.center / 300, r.travel / 300),
+                    .float4(Float(seconds), light.phase, light.cloud, light.rain),
+                    .float2(light.wind, fade)
+                ),
+                maxSampleOffset: CGSize(width: 14, height: 14)
+            )
+        }
+        .onChange(of: scenePhase, initial: true) { _, phase in
+            clock.setActive(phase == .active, at: CACurrentMediaTime())
+        }
+        .onChange(of: art.weather) { _, new in
+            transition.move(to: new, at: Date(), time: clock.elapsed(at: CACurrentMediaTime()))
         }
     }
 }
@@ -117,6 +128,7 @@ struct ArtModeBar: View {
     let live: Bool
     let weather: String
     let message: String?
+    var canInspect = false
 
     var body: some View {
         VStack(spacing: 12) {
@@ -136,6 +148,7 @@ struct ArtModeBar: View {
             .background(.black.opacity(0.87), in: Capsule())
             .overlay(Capsule().stroke(.white.opacity(0.25), lineWidth: 1))
             if let message { Text(message).font(.caption) }
+            if canInspect { Text("Select for a closer look").font(.caption) }
             Text("Play/Pause for artwork info · Back to gallery")
                 .font(.caption)
         }

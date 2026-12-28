@@ -1,0 +1,130 @@
+/* The exhibition: its door, its floor and the list where it is arranged. The walls
+   themselves are in atlas-room.js, which also writes them to the saved file. */
+.makers { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 14px; margin: 18px 0 6px; }
+.makers .make-print { margin: 0; }
+.make-show, .show button { margin: 0; border: 0; padding: 0; background: none; color: inherit; font: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.make-show:not([hidden]) { display: flex; align-items: center; gap: 14px; min-height: 48px; padding: 0 23px 0 12px; border-radius: 80px; background: var(--ink); color: var(--paper); font-size: 15px; }
+.make-show b { font-weight: 600; }
+.make-show span { display: flex; flex-shrink: 0; width: 48px; height: 24px; overflow: hidden; border-radius: 24px; forced-color-adjust: none; }
+.make-show i { flex: 1; }
+.make-show:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+
+body:has(.show[open]) { overflow: hidden; }
+.show { position: fixed; inset: 0; width: 100vw; max-width: none; height: 100vh; height: 100dvh; max-height: none; margin: 0; border: 0; padding: 0; overflow: hidden; background: #0c0c0a; color: #f6f5ef; }
+.show::backdrop { background: #0c0c0a; }
+.show [hidden] { display: none !important; }
+.show[open] .room { animation: come-in .8s cubic-bezier(.2, .7, .2, 1); }
+@keyframes come-in { from { opacity: 0; scale: 1.09; } }
+
+.show-top { position: absolute; z-index: 3; top: max(12px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); display: flex; gap: 8px; }
+.show .show-top button { min-width: 44px; height: 44px; border-radius: 44px; background: #f6f5ef; color: #131311; box-shadow: 0 2px 10px rgb(0 0 0 / 16%); }
+.show .show-arrange { padding: 0 18px; font-size: 14px; font-weight: 600; }
+.show .show-close { font-size: 28px; line-height: 1; }
+.show-top button:hover { background: #fff; }
+.show-top button:focus-visible { outline: 3px solid #131311; outline-offset: 2px; box-shadow: 0 0 0 8px #f6f5ef; }
+
+.show:has(.show-arranging:not([hidden])) .show-top { inset: 0 0 auto; justify-content: flex-end; padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 12px; background: var(--paper); }
+.show:has(.show-arranging:not([hidden])) .show-top button { background: var(--ink); color: var(--paper); box-shadow: none; }
+.show:has(.show-arranging:not([hidden])) .show-top button:focus-visible { outline-color: var(--ink); box-shadow: none; }
+
+/* The strip on the floor is every wall in order, and the handle is where you stand. */
+.show-walk { position: absolute; z-index: 2; inset: auto 0 0; display: flex; align-items: center; gap: 16px; width: min(100%, 860px); height: clamp(80px, 12vh, 118px); margin: auto; padding: 0 20px env(safe-area-inset-bottom); }
+.show-walk button { display: grid; flex: 0 0 44px; place-items: center; height: 44px; border-radius: 50%; font: 24px/1 "Helvetica Neue", Helvetica, sans-serif; }
+.show .show-next { background: var(--gold); color: #131311; }
+.show .show-back { box-shadow: inset 0 0 0 1px rgb(246 245 239 / 45%); }
+.show-walk button[aria-disabled=true] { opacity: .32; cursor: default; }
+.show-walk :focus-visible { outline: 3px solid #f6f5ef; outline-offset: 3px; }
+.show-walk input { flex: 1; min-width: 0; height: 44px; margin: 0; appearance: none; -webkit-appearance: none; background: none; cursor: grab; touch-action: none; forced-color-adjust: none; --track: 12px; }
+.show-walk input:active { cursor: grabbing; }
+.show-walk input::-webkit-slider-runnable-track { height: var(--track); border-radius: 9px; background: var(--strip) 13px 0 / calc(100% - 26px) 100% no-repeat, linear-gradient(90deg, var(--first), var(--last)); }
+.show-walk input::-moz-range-track { height: var(--track); border-radius: 9px; background: var(--strip); }
+.show-walk input::-webkit-slider-thumb { appearance: none; -webkit-appearance: none; width: 26px; height: 26px; margin-top: calc((var(--track) - 26px) / 2); border: 3px solid #f6f5ef; border-radius: 50%; background: var(--here); box-shadow: 0 0 0 3px #0c0c0a; }
+.show-walk input::-moz-range-thumb { width: 20px; height: 20px; border: 3px solid #f6f5ef; border-radius: 50%; background: var(--here); box-shadow: 0 0 0 3px #0c0c0a; }
+
+/* The room itself takes the arrow keys. The handle says so when it has the focus. */
+.room:focus-visible ~ .show-walk input::-webkit-slider-thumb { box-shadow: 0 0 0 3px #0c0c0a, 0 0 0 6px #f6f5ef; }
+.room:focus-visible ~ .show-walk input::-moz-range-thumb { box-shadow: 0 0 0 3px #0c0c0a, 0 0 0 6px #f6f5ef; }
+
+/* The name is lettering on the wall that happens to be editable. */
+.naming { display: grid; cursor: text; }
+.naming::after { content: attr(data-name) " "; grid-area: 1 / 1; visibility: hidden; white-space: pre-wrap; overflow-wrap: anywhere; }
+/* Room for the tails of letters, which tight lines would otherwise cut off */
+.naming::after, .naming textarea { margin: -.1em 0 -.16em; padding: .1em 0 .16em; }
+.naming textarea { grid-area: 1 / 1; width: 100%; height: calc(100% + .26em); border: 0; overflow: hidden; resize: none; background: none; color: inherit; font: inherit; letter-spacing: inherit; overflow-wrap: anywhere; caret-color: currentColor; }
+.naming textarea::placeholder { color: inherit; opacity: .75; }
+.naming textarea:focus { outline: none; }
+.naming:focus-within { box-shadow: 0 .09em 0 -.045em; }
+.show .show-more { min-height: 44px; margin-top: 8px; font-size: 16px; text-decoration: underline; text-underline-offset: 5px; }
+.room button:focus-visible { outline: 3px solid var(--on); outline-offset: 4px; }
+
+.leaving { display: grid; grid-template-columns: auto minmax(0, 330px); align-items: center; gap: clamp(28px, 5vw, 76px); }
+.leaving canvas { display: block; width: min(41vh, 440px, 26vw); height: auto; aspect-ratio: 2480 / 3508; box-shadow: 0 30px 44px -22px rgb(0 0 0 / 55%), 0 2px 5px rgb(0 0 0 / 22%); }
+.leaving h2 { margin-bottom: 28px !important; font-size: clamp(34px, 3.6vw, 54px); font-weight: 500; line-height: 1; letter-spacing: -.05em; }
+.leaving p { font-size: 14px; line-height: 1.5; }
+.leaving button + p { margin: 9px 0 22px; }
+.show .leaving button { display: block; width: 100%; min-height: 52px; border-radius: 52px; background: var(--on); color: var(--c); font-size: 16px; font-weight: 600; }
+.leaving button[aria-busy=true] { cursor: wait; opacity: .7; }
+
+/* Arranging, in the same bands of color as the neighbors above */
+.show-arranging { height: 100%; overflow-y: auto; scroll-padding-block: 76px 20px; overscroll-behavior: contain; background: var(--paper); color: var(--ink); }
+.arranging-head, .also { width: min(100%, 1240px); margin-inline: auto; padding-inline: clamp(20px, 4.5vw, 72px); }
+.arranging-head { padding-block: clamp(76px, 12vh, 112px) 30px; }
+.arranging-head h2 { margin: 0; font-size: clamp(34px, 4.6vw, 66px); font-weight: 500; line-height: 1.02; letter-spacing: -.05em; }
+.arranging-head h2:focus { outline: none; }
+.arranging-head p { max-width: 32em; margin-top: 16px; color: var(--secondary); font-size: 16px; line-height: 1.55; }
+.show .works, .also ul { margin: 0; padding: 0; list-style: none; }
+.work { position: relative; display: grid; grid-template-columns: 362px minmax(0, 1fr) auto; align-items: center; gap: 18px clamp(18px, 3vw, 40px); padding: 18px max(clamp(20px, 4.5vw, 72px), calc((100% - 1240px) / 2 + clamp(20px, 4.5vw, 72px))); background: var(--c); color: var(--on); forced-color-adjust: none; transition: background-color .35s ease; }
+.work.is-held { z-index: 2; box-shadow: 0 18px 40px rgb(0 0 0 / 38%); }
+.work-strip { display: flex; justify-self: start; align-items: stretch; box-shadow: 0 14px 22px -12px rgb(0 0 0 / 55%), 0 1px 4px rgb(0 0 0 / 22%); }
+.work .grab { display: block; width: auto; height: 92px; cursor: grab; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.is-held .grab { cursor: grabbing; }
+.work fieldset { display: flex; min-width: 0; margin: 0; border: 0; padding: 0; }
+.work label { position: relative; width: 44px; background: var(--c); cursor: pointer; }
+.work label input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.work label::after { content: ""; position: absolute; left: 50%; top: 50%; width: 10px; height: 10px; margin: -5px; border-radius: 50%; background: var(--on); opacity: 0; pointer-events: none; transition: opacity .15s ease; }
+.work label:has(:checked)::after { opacity: 1; }
+.work label:not(:has(:checked)):hover::after { opacity: 1; background: transparent; box-shadow: inset 0 0 0 2px var(--on); }
+.work label:has(:focus-visible) { outline: 3px solid var(--on); outline-offset: -5px; }
+.work h3 { margin: 0; font-size: clamp(18px, 2.2vw, 30px); font-weight: 500; line-height: 1.12; letter-spacing: -.04em; text-wrap: balance; }
+.work p { margin-top: 5px; font-size: 14px; line-height: 1.5; }
+.work-moves { display: flex; }
+.work-moves button { width: 44px; height: 44px; border-radius: 50%; font: 22px/1 "Helvetica Neue", Helvetica, sans-serif; }
+.work-moves button:hover:not([aria-disabled=true]) { background: var(--on); color: var(--c); }
+.work-moves button:focus-visible { outline: 3px solid var(--on); outline-offset: -2px; }
+.work-moves button[aria-disabled=true] { opacity: .35; cursor: default; }
+.also { padding-block: 44px 64px; }
+.also h3 { margin: 0 0 16px; font-size: 17px; font-weight: 600; letter-spacing: -.02em; }
+.also ul { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 330px), 1fr)); gap: 12px; }
+.show .also button { display: flex; align-items: center; gap: 16px; width: 100%; padding: 10px; background: var(--c); color: var(--on); font-size: 13px; line-height: 1.45; text-align: left; forced-color-adjust: none; }
+.also img { width: 96px; height: auto; flex-shrink: 0; }
+.also b { display: block; font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
+.also button:hover b { text-decoration: underline; text-underline-offset: 3px; }
+.also button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+
+@media (max-width: 760px) {
+  .makers { flex-direction: column; align-items: center; }
+  .show-walk { gap: 12px; padding-inline: 16px; }
+  .leaving { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: 22px; width: 100%; }
+  .leaving > div { width: 100%; }
+  .leaving canvas { width: auto; height: clamp(118px, 100vh - 560px, 330px); }
+  .leaving h2 { margin-bottom: 16px !important; }
+  .leaving button + p { margin: 7px 0 14px; }
+  .leaving p { font-size: 13px; }
+  .show .leaving button { min-height: 48px; }
+  .work { grid-template-columns: minmax(0, 1fr) auto; gap: 14px 8px; padding-block: 16px 12px; }
+  .work-strip { grid-column: 1 / -1; justify-self: start; max-width: 100%; }
+  .work .grab { width: calc(100% - 176px); min-width: 0; height: 80px; object-fit: cover; }
+}
+@media (max-height: 520px) {
+  .show-walk { height: 58px; }
+  .show-top { top: 8px; }
+  .leaving { grid-template-columns: auto minmax(0, 330px); gap: 28px; }
+  .leaving canvas { width: auto; height: calc(100vh - 110px); }
+  .leaving h2 { margin-bottom: 10px !important; font-size: 28px; }
+  .leaving button + p { margin: 5px 0 9px; }
+  .show .leaving button { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) { .show[open] .room { animation: none; } }
+@media (forced-colors: active) {
+  .make-show, .show-top button, .show-walk button, .also button { border: 1px solid ButtonText !important; }
+}

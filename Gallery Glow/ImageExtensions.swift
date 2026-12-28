@@ -7,6 +7,7 @@
 
 import Foundation
 import ImageIO
+import os
 import SwiftUI
 import UIKit
 
@@ -66,6 +67,40 @@ nonisolated private struct ArtworkFile {
         ] as [CFString: Any] as CFDictionary
         return CGImageSourceCreateThumbnailAtIndex(source, 0, options).map { UIImage(cgImage: $0) }
     }
+}
+
+nonisolated private let artworkLog = OSLog(subsystem: "com.galleryglow", category: .pointsOfInterest)
+
+/// Tools/Art/clues.py copies the original JPEG blocks around each clue. Trim
+/// the padding after decoding so the visible pixels keep their neighbors.
+nonisolated func artworkPiece(of mystery: Mystery) -> UIImage? {
+    let id = OSSignpostID(log: artworkLog)
+    os_signpost(.begin, log: artworkLog, name: "Mystery crop", signpostID: id)
+    defer { os_signpost(.end, log: artworkLog, name: "Mystery crop", signpostID: id) }
+    guard let master = artworkFileURL(named: mystery.painting).flatMap({ ArtworkFile(url: $0) }) else { return nil }
+    let width = master.pixelSize.width, radius = width * mystery.r
+    let area = CGRect(x: width * mystery.x - radius, y: master.pixelSize.height * mystery.y - radius,
+                      width: radius * 2, height: radius * 2).integral
+    let name = "Clue-" + mystery.id
+    let url = Bundle.main.url(forResource: name, withExtension: "jpg", subdirectory: "Clues")
+        ?? Bundle.main.url(forResource: name, withExtension: "jpg")
+    func paddedCrop() -> CGImage? {
+        guard let url, let tile = ArtworkFile(url: url)?.fullImage()?.cgImage else { return nil }
+        func origin(_ value: CGFloat) -> CGFloat { max(0, (floor(value / 16) - 1) * 16) }
+        let local = area.offsetBy(dx: -origin(area.minX), dy: -origin(area.minY))
+        guard CGRect(x: 0, y: 0, width: tile.width, height: tile.height).contains(local) else { return nil }
+        return tile.cropping(to: local)
+    }
+    let tile = paddedCrop()
+    if tile == nil {
+        os_signpost(.event, log: artworkLog, name: "Missing clue tile", signpostID: id)
+    }
+    guard let crop = tile ?? master.fullImage()?.cgImage?.cropping(to: area),
+          let context = CGContext(data: nil, width: crop.width, height: crop.height, bitsPerComponent: 8, bytesPerRow: 0,
+                                  space: CGColorSpace(name: CGColorSpace.displayP3) ?? CGColorSpaceCreateDeviceRGB(),
+                                  bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return nil }
+    context.draw(crop, in: CGRect(x: 0, y: 0, width: crop.width, height: crop.height))
+    return context.makeImage().map { UIImage(cgImage: $0) }
 }
 
 // MARK: - Aspect Ratio
@@ -381,11 +416,15 @@ actor PaintingImageLoader {
         let ticket = DecodeTicket()
         let operation = BlockOperation { [decode, cache] in
             guard ticket.start() else { return }
+            let id = OSSignpostID(log: artworkLog)
+            os_signpost(.begin, log: artworkLog, name: "Artwork decode", signpostID: id,
+                        "%ld x %ld", request.pixelWidth, request.pixelHeight)
             let image = autoreleasepool {
                 let image = decode(request)
                 if let image { cache.insert(image, for: request) }
                 return image
             }
+            os_signpost(.end, log: artworkLog, name: "Artwork decode", signpostID: id)
             Task(priority: .userInitiated) { await self.finish(request, with: image) }
         }
         operation.queuePriority = priority
@@ -440,6 +479,7 @@ struct PaintingImage: View {
     let targetScale: CGFloat?
     let decodeMode: ContentMode
     let motion: LivingArt?
+    let detail: CloseLook?
     let allowsRetry: Bool
     let loader: PaintingImageLoader
     let onFailureChange: (Bool) -> Void
@@ -475,7 +515,7 @@ struct PaintingImage: View {
     init(_ imageName: String, contentMode: ContentMode = .fill,
          targetSize: CGSize? = nil, targetScale: CGFloat? = nil, decodeMode: ContentMode? = nil,
          allowsRetry: Bool = false,
-         loader: PaintingImageLoader = .shared, motion: LivingArt? = nil,
+         loader: PaintingImageLoader = .shared, motion: LivingArt? = nil, detail: CloseLook? = nil,
          onFailureChange: @escaping (Bool) -> Void = { _ in }) {
         self.imageName = imageName
         self.contentMode = contentMode
@@ -483,6 +523,7 @@ struct PaintingImage: View {
         self.targetScale = targetScale
         self.decodeMode = decodeMode ?? contentMode
         self.motion = motion
+        self.detail = detail
         self.allowsRetry = allowsRetry
         self.loader = loader
         self.onFailureChange = onFailureChange
@@ -513,12 +554,21 @@ struct PaintingImage: View {
         ZStack {
             if image == nil { Color(white: 0.12) }
             if let image {
+                // Move only the painting. Retry buttons, captions and the
+                // color-matched backdrop stay in screen coordinates.
+                let pose = detail?.transform(image: image.size, screen: size, fills: contentMode == .fill)
                 Image(uiImage: image)
                     .resizable()
                     .accessibilityLabel("Artwork")
                     .accessibilityIdentifier("artwork-\(imageName)")
                     .aspectRatio(contentMode: contentMode)
                     .modifier(PaintingMotion(art: isReady ? motion : nil))
+                    .scaleEffect(pose?.scale ?? 1)
+                    .offset(pose?.offset ?? .zero)
+                    .animation(reduceMotion ? nil : .easeInOut(duration: 0.75), value: detail)
+                    // Animate only changes to this painting. Stepping from a
+                    // detail into a new painting starts at its full framing.
+                    .id(imageName)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
             }
             if failed {

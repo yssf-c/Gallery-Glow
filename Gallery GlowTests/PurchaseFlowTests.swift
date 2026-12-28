@@ -47,6 +47,149 @@ struct PurchaseFlowTests {
         #expect(!session.isStorePresented)
     }
 
+    @Test func exhibitionLinksCheckOwnershipAndStopOnRevocation() async throws {
+        let store = TestLifetimeStore()
+        let manager = PurchaseManager(store: store)
+        await manager.prepare()
+        let session = GallerySession(purchases: manager)
+        let show = try #require(Exhibition.all.first)
+        session.open(URL(string: "galleryglow://exhibition/\(show.id)")!)
+        #expect(session.isStorePresented)
+        #expect(session.selection == nil)
+        #expect(session.pendingSelection == .exhibition(show))
+        await manager.purchase()
+        session.reconcileAccess()
+        #expect(session.selection == .exhibition(show))
+        store.continuation.yield(.locked)
+        for _ in 0..<100 where manager.isUnlocked { await Task.yield() }
+        session.reconcileAccess()
+        #expect(session.selection == nil)
+        #expect(session.isStorePresented)
+        #expect(GallerySession.selection(kind: "exhibition", identifier: "unknown") == nil)
+    }
+
+    @Test func onlyTodaysDetailIsFreeAndTheCasebookNeedsLifetime() async throws {
+        let store = TestLifetimeStore()
+        let manager = PurchaseManager(store: store)
+        await manager.prepare()
+        let session = GallerySession(purchases: manager)
+        let today = try #require(Casebook.today())
+        session.open(URL(string: "galleryglow://casebook/today")!)
+        #expect(session.selection == .casebook(today))
+        #expect(!session.isStorePresented)
+        session.dismissPresentation()
+
+        // A detail of any other painting is not free, whatever it is called.
+        let other = try #require(Mystery.all.first { $0.painting != session.freePainting.id })
+        session.present(.casebook(Casebook(id: "today", title: "Not today", mysteries: [other])))
+        #expect(session.selection == nil && session.isStorePresented)
+        session.dismissPresentation()
+
+        session.open(URL(string: "galleryglow://casebook/all")!)
+        #expect(session.selection == nil && session.isStorePresented)
+        #expect(session.pendingSelection == .casebook(.all))
+        await manager.purchase()
+        session.reconcileAccess()
+        #expect(session.selection == .casebook(.all))
+        store.continuation.yield(.locked)
+        for _ in 0..<100 where manager.isUnlocked { await Task.yield() }
+        session.reconcileAccess()
+        #expect(session.selection == nil && session.isStorePresented)
+        #expect(GallerySession.selection(kind: "casebook", identifier: "unknown") == nil)
+    }
+
+    @Test func onlyTodaysPaintingCanBePaintedForFree() async throws {
+        let store = TestLifetimeStore()
+        let manager = PurchaseManager(store: store)
+        await manager.prepare()
+        let monet = try #require(PaintingData.shared.painting(named: "Monet/Cliffs_at_Pourville"))
+        // Find a day on which it is free, and one on which it isn't.
+        let days = (0..<200).map { Date(timeIntervalSinceReferenceDate: 800_000_000 + Double($0) * 86_400) }
+        let free = try #require(days.first { PaintingData.shared.paintingOfTheDay(on: $0) == monet })
+        let other = try #require(days.first { PaintingData.shared.paintingOfTheDay(on: $0) != monet })
+
+        let session = GallerySession(purchases: manager, now: { free })
+        session.open(URL(string: "galleryglow://canvas/Monet/Cliffs_at_Pourville")!)
+        #expect(session.selection == .canvas(monet))
+        session.present(.canvas(nil))
+        #expect(session.selection == nil && session.isStorePresented)
+
+        let later = GallerySession(purchases: manager, now: { other })
+        // Not today's and not on the easel, so it needs the pass even by its own name.
+        let saved = CanvasEasel.shared.session
+        CanvasEasel.shared.put(nil)
+        defer { CanvasEasel.shared.put(saved) }
+        later.present(.canvas(monet))
+        #expect(later.selection == nil && later.pendingSelection == .canvas(monet))
+        later.dismissPresentation()
+        // Begun while it was free, it may be finished later, but not begun again.
+        CanvasEasel.shared.put(CanvasSession(paintingID: monet.id, start: free, finish: free + 3600))
+        later.present(.canvas(monet))
+        #expect(later.selection == .canvas(monet))
+        #expect(!later.canBegin(monet) && session.canBegin(monet))
+        later.dismissPresentation()
+        later.open(URL(string: "galleryglow://canvas")!)
+        #expect(later.isStorePresented && later.pendingSelection == .canvas(nil))
+        await manager.purchase()
+        later.reconcileAccess()
+        #expect(later.selection == .canvas(nil))
+        #expect(GallerySession.selection(kind: "canvas", identifier: "Hopper/Nighthawks") == nil)
+    }
+
+    @Test func onlyACanvasAtWorkKeepsTheScreenAwake() async throws {
+        let store = TestLifetimeStore()
+        store.access = .unlocked
+        let manager = PurchaseManager(store: store)
+        await manager.prepare()
+        let session = GallerySession(purchases: manager)
+        #expect(!session.keepsAwake)
+        session.timer.next = .short
+        session.present(.canvas(nil))
+        #expect(!session.keepsAwake && session.timer.run == nil && session.timer.next == .short)
+        session.canvasIs(.painting)
+        let run = try #require(session.timer.run)
+        #expect(session.keepsAwake)
+        session.canvasIs(.paused)
+        #expect(!session.keepsAwake && session.timer.run == run)
+        // Choosing another one doesn't give the viewer more time than they asked for.
+        session.canvasIs(.choosing)
+        #expect(!session.keepsAwake && session.timer.run == run)
+        session.present(.gradient(.aurora))
+        #expect(session.keepsAwake && session.timer.run == run)
+        session.dismissPresentation()
+        session.canvasIs(.painting)
+        #expect(!session.keepsAwake && session.timer.run == nil)
+    }
+
+    @Test func aRefundLetsThePaintingOnScreenFinish() async throws {
+        let store = TestLifetimeStore()
+        store.access = .unlocked
+        let manager = PurchaseManager(store: store)
+        await manager.prepare()
+        let session = GallerySession(purchases: manager)
+        let work = try #require(StrokeFilm.paintings.first { $0.id != session.freePainting.id })
+        let saved = CanvasEasel.shared.session
+        defer { CanvasEasel.shared.put(saved) }
+        session.timer.next = .short
+        session.present(.canvas(nil))
+        // What the chooser does when a painting begins.
+        CanvasEasel.shared.put(CanvasSession(paintingID: work.id, start: Date(), finish: Date() + 3600))
+        session.present(.canvas(work))
+        session.canvasIs(.painting)
+        let run = try #require(session.timer.run)
+        store.continuation.yield(.locked)
+        for _ in 0..<100 where manager.isUnlocked { await Task.yield() }
+        #expect(!manager.isUnlocked)
+        session.reconcileAccess()
+        #expect(session.selection == .canvas(work) && !session.isStorePresented && session.timer.run == run)
+        session.canvasIs(.paused)
+        session.reconcileAccess()
+        #expect(session.selection == .canvas(work) && session.timer.run == run)
+        // Choosing another one needs the pass again.
+        session.present(.canvas(nil))
+        #expect(session.selection == nil && session.isStorePresented)
+    }
+
     @Test func cancellingDoesNotUnlockOrShowAnError() async {
         let store = TestLifetimeStore()
         store.result = .cancelled

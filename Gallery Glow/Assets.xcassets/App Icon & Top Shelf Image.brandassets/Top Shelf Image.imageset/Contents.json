@@ -1,12 +1,12 @@
 {
   "images": [
     {
-      "filename": "top-shelf-1920x720@1x.png",
+      "filename": "top-shelf-1920x720@1x.jpg",
       "idiom": "tv",
       "scale": "1x"
     },
     {
-      "filename": "top-shelf-1920x720@2x.png",
+      "filename": "top-shelf-1920x720@2x.jpg",
       "idiom": "tv",
       "scale": "2x"
     }

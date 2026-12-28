@@ -1,0 +1,25 @@
+:root { color-scheme: dark; --ink: #f2eee6; --quiet: #b3aca0; --wall: #1b1a17; --lift: #2b2925; --sun: #f0ba2b; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--wall); color: var(--ink); font: 16px/1.45 "Avenir Next", Avenir, "Helvetica Neue", system-ui, sans-serif; }
+main { width: min(100% - 32px, (100vh - 235px) * 16 / 9); min-width: min(100% - 32px, 560px); margin: 0 auto; padding: 20px 0 24px; }
+.wall { background: #000; aspect-ratio: 16 / 9; box-shadow: 0 18px 50px #0009; }
+canvas { display: block; width: 100%; height: 100%; }
+.now { display: flex; justify-content: space-between; align-items: baseline; gap: 24px; margin-top: 16px; flex-wrap: wrap; }
+h1 { font-size: 24px; line-height: 1.2; margin: 0; font-weight: 600; letter-spacing: -.01em; }
+.now p { margin: 0; color: var(--quiet); font-variant-numeric: tabular-nums; }
+.track { position: relative; margin: 10px 0 14px; }
+#scrub { width: 100%; height: 32px; margin: 0; accent-color: var(--sun); cursor: pointer; display: block; }
+#marks { position: relative; height: 6px; margin: 0 8px; }
+#marks i { position: absolute; top: 0; bottom: 0; border-radius: 2px; background: var(--quiet); opacity: .3; }
+#marks i.on { background: var(--sun); opacity: 1; }
+form { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: center; }
+button, select { font: inherit; color: inherit; background: var(--lift); border: 1px solid #57534a; border-radius: 10px; padding: 8px 14px; min-height: 44px; cursor: pointer; }
+#play { min-width: 92px; background: var(--sun); color: #171611; border-color: var(--sun); font-weight: 600; }
+button[aria-pressed=true] { background: var(--ink); color: #171611; }
+:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
+label { color: var(--quiet); display: flex; align-items: center; gap: 8px; }
+label select { color: var(--ink); min-width: 0; max-width: 100%; text-overflow: ellipsis; }
+output { color: var(--quiet); margin-left: auto; font-variant-numeric: tabular-nums; font-size: 14px; }
+.note { color: var(--quiet); font-size: 14px; margin: 14px 0 0; }
+#error { background: #54201b; padding: 12px 16px; border-radius: 10px; }
+@media (max-width: 620px) { main { width: calc(100% - 24px); min-width: 0; padding-top: 12px; } label { width: 100%; justify-content: space-between; } output { margin: 0; } }

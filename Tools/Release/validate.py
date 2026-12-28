@@ -2,7 +2,9 @@
 """Dependency-free checks for release links, asset references, and metadata."""
 import json
 import re
+import shutil
 import struct
+import subprocess
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -90,6 +92,49 @@ for name, width, height in paintings:
         if not (ROOT / 'Gallery Shelf/TopShelfImages' / f'{prefix}{resource}.jpg').exists():
             errors.append(f'{name}: missing {prefix or "standard "}Top Shelf card')
 
+# Color transitions use a generated manifest so Apple TV never has to
+# sample image pixels during playback. This check needs no image libraries.
+pigments = json.loads((ROOT / 'Gallery Glow/Pigments.json').read_text())
+if set(pigments) != {name for name, *_ in paintings}:
+    errors.append('Regenerate Pigments.json with Tools/Art/pigments.py')
+for name, sample in pigments.items():
+    colors = sample.get('colors', [])
+    light = sample.get('luminance')
+    if (len(colors) != 4 or len(set(colors)) != 4
+            or not all(re.fullmatch('#[0-9a-f]{6}', color) for color in colors)
+            or not isinstance(light, (float, int)) or not 0 <= light <= 1):
+        errors.append(f'{name}: invalid palette or luminance')
+
+cases = json.loads((ROOT / 'Gallery Glow/Cases.json').read_text())['cases']
+if {p.name for p in (ROOT / 'Gallery Glow/Clues').glob('*.jpg')} != {f"Clue-{c['id']}.jpg" for c in cases}:
+    errors.append('Check the mystery crops with Tools/Art/clues.py')
+
+# Each Blank Canvas painting has its strokes and a preview, made by Tools/Canvas/paint.sh.
+canvases = ROOT / 'Gallery Glow/Canvases'
+offered = re.search(r'static let paintings: \[Painting\] = \[(.*?)\]', (ROOT / 'Gallery Glow/StrokeFilm.swift').read_text(), re.S)
+offered = re.findall(r'"([^"]+)"', offered[1]) if offered else []
+if not offered or not set(offered) <= {name for name, *_ in paintings}:
+    errors.append('Blank Canvas offers a painting that is not in the catalog')
+if {p.name for p in canvases.iterdir()} != {'Canvas_Brush.bin'} | {
+        f'Canvas_{name.replace("/", "_")}.{kind}' for name in offered for kind in ['bin', 'jpg']}:
+    errors.append('Check the stroke files with Tools/Canvas/paint.sh')
+for path in canvases.glob('*.bin'):
+    if path.name != 'Canvas_Brush.bin' and (path.read_bytes()[:4] != b'GGBC' or path.stat().st_size > 5_000_000):
+        errors.append(f'{path.name}: not a stroke file, or too large')
+
+# The color atlas is generated from the catalog, its palettes and the images in
+# docs/anatomy.html. Node is on the CI runner; without it, say what was skipped.
+if shutil.which('node'):
+    atlas = subprocess.run(['node', ROOT / 'Tools/Atlas/build.mjs', '--check'], capture_output=True, text=True)
+    if atlas.returncode:
+        errors.append(atlas.stderr.strip())
+    # "Where is this?" shares its cases with the app.
+    game = subprocess.run(['node', ROOT / 'Tools/Where/build.mjs', '--check'], capture_output=True, text=True)
+    if game.returncode:
+        errors.append(game.stderr.strip())
+else:
+    print('Skipped the color atlas and game checks: node is not installed.')
+
 # Profiles for forthcoming artwork may be present before the catalog changes.
 profiles = json.loads((ROOT / 'Tools/LivingArt/profiles.json').read_text())
 recipes = json.loads((ROOT / 'Gallery Glow/LivingArt.json').read_text())
@@ -135,6 +180,17 @@ for path in screens:
 
 # tvOS requires opaque backgrounds and banners, but genuine alpha in depth layers.
 brand = ROOT / 'Gallery Glow/Assets.xcassets/App Icon & Top Shelf Image.brandassets'
+for folder in ('Top Shelf Image', 'Top Shelf Image Wide'):
+    directory = brand / (folder + '.imageset')
+    images = json.loads((directory / 'Contents.json').read_text())['images']
+    width = 2320 if folder.endswith('Wide') else 1920
+    if sorted(entry['scale'] for entry in images) != ['1x', '2x']:
+        errors.append(f'{folder}: expected 1x and 2x banners')
+    for entry in images:
+        path = directory / entry['filename']
+        scale = int(entry['scale'][0])
+        if not path.exists() or jpeg_info(path) != (width * scale, 720 * scale, False):
+            errors.append(f'Missing or incorrect opaque banner: {path.name}')
 for path in brand.rglob('*.png'):
     match = re.search(r'(\d+)x(\d+)(?:@(\d)x)?\.png$', path.name)
     if not match:

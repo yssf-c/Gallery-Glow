@@ -8,16 +8,57 @@ final class GallerySession {
     enum Selection: Identifiable, Equatable {
         case painting(Painting)
         case gradient(GradientPalette)
+        case exhibition(Exhibition)
+        case casebook(Casebook)
+        /// The painting on the easel or the only one offered. Nil offers all of them.
+        case canvas(Painting?)
 
         var id: String {
             switch self {
             case .painting(let painting): "painting/\(painting.id)"
+            case .exhibition(let show): "exhibition/\(show.id)"
             case .gradient(let palette): "gradient/\(palette.id)"
+            case .casebook(let casebook): "casebook/\(casebook.id)"
+            case .canvas(let painting): "canvas/\(painting?.id ?? "")"
             }
+        }
+
+        var isCanvas: Bool { if case .canvas = self { true } else { false } }
+    }
+
+    var timer = ViewingTimer()
+    var selection: Selection? {
+        didSet {
+            if oldValue?.id != selection?.id { canvasUse = .choosing }
+            if selection == nil { timer.end() }
+            // Choosing a painting for the canvas is still browsing.
+            else if selection?.isCanvas != true { timer.begin() }
         }
     }
 
-    var selection: Selection?
+    /// What a canvas is doing while it is presented.
+    enum CanvasUse { case choosing, painting, paused }
+    private(set) var canvasUse = CanvasUse.choosing
+
+    func canvasIs(_ use: CanvasUse) {
+        guard selection?.isCanvas == true else { return }
+        canvasUse = use
+        if use != .choosing { timer.begin() }
+    }
+
+    /// Art on screen holds off the system screensaver. The canvas does so only while it
+    /// is painting or finished, not while someone chooses or after they pause it.
+    var keepsAwake: Bool {
+        selection?.isCanvas == true ? canvasUse == .painting : selection != nil
+    }
+
+    func waitForViewingTimer(_ run: ViewingTimer.Run?) async {
+        guard let run else { return }
+        do { try await run.wait() } catch { return }
+        guard selection != nil, timer.isDue(run) else { return }
+        dismissPresentation()
+    }
+
     var linkError = false
     let purchases: PurchaseManager
     private(set) var pendingSelection: Selection?
@@ -38,8 +79,21 @@ final class GallerySession {
     var freePainting: Painting { PaintingData.shared.paintingOfTheDay(on: now()) }
 
     private func isFree(_ selection: Selection) -> Bool {
-        guard case .painting(let painting) = selection else { return false }
-        return painting.id == freePainting.id
+        switch selection {
+        case .painting(let painting): painting.id == freePainting.id
+        // Today's detail shows one painting full screen, the one that is free.
+        case .casebook(let casebook): casebook.onlyPainting == freePainting.id
+        // Whatever is on the easel may be finished, after midnight and after a refund.
+        case .canvas(let painting):
+            painting != nil && (painting?.id == freePainting.id || painting?.id == CanvasEasel.shared.session?.paintingID)
+        case .exhibition, .gradient: false
+        }
+    }
+
+    /// Whether this painting may begin on a new canvas now. What is on the easel already
+    /// may be finished, but that doesn't make it free to start again.
+    func canBegin(_ painting: Painting) -> Bool {
+        purchases.isUnlocked || painting.id == freePainting.id
     }
 
     private func canAccess(_ selection: Selection) -> Bool {
@@ -97,6 +151,9 @@ final class GallerySession {
         Task { @MainActor in
             await Task.yield()
             switch selection {
+            // A looping exhibition mustn't displace ten individually chosen
+            // works, or change the shared App Group schema used by Top Shelf.
+            case .exhibition, .casebook, .canvas: break
             case .painting(let painting): RecentlyUsedManager.shared.addPainting(painting)
             case .gradient(let palette):
                 RecentlyUsedManager.shared.addGradient(palette: palette.rawValue,
@@ -144,8 +201,15 @@ final class GallerySession {
         switch kind {
         case "painting":
             return PaintingData.shared.painting(named: identifier).map(Selection.painting)
+        case "exhibition":
+            return Exhibition.all.first { $0.id == identifier }.map(Selection.exhibition)
         case "gradient":
             return GradientPalette(rawValue: identifier).map(Selection.gradient)
+        case "casebook":
+            return [Casebook.today(), Casebook.all].compactMap { $0 }.first { $0.id == identifier }.map(Selection.casebook)
+        case "canvas":
+            if identifier.isEmpty { return .canvas(nil) }
+            return StrokeFilm.paintings.first { $0.id == identifier }.map { .canvas($0) }
         default: return nil
         }
     }
@@ -157,7 +221,10 @@ struct ScreensaverPresentation: View {
     var body: some View {
         switch selection {
         case .painting(let painting): ScreensaverView(painting: painting)
+        case .exhibition(let show): ExhibitionView(exhibition: show)
         case .gradient(let palette): GradientScreensaverView(palette: palette)
+        case .casebook(let casebook): MysteryView(casebook: casebook)
+        case .canvas(let painting): BlankCanvasView(painting: painting)
         }
     }
 }

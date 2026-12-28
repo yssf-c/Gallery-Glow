@@ -1,0 +1,182 @@
+/* "Where is this?" Paper on the left with the loupe and the words, a painted wall
+   on the right. --wall is the deepest color sampled from the painting. */
+.unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.where-page { --edge: clamp(24px, 4.5vw, 72px); --plaster: var(--mount); }
+.where-page .shell { padding-block: 0; }
+.where-page .top { padding-top: clamp(16px, 2.4vw, 36px); }
+.where-page button { margin: 0; border: 0; color: inherit; font-family: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.where-page [hidden] { display: none !important; }
+.where-page h2:focus, .where-page h1:focus { outline: none; }
+
+/* The tray */
+.where-opening { display: flex; align-items: flex-end; justify-content: space-between; gap: 22px 64px; margin-block: clamp(26px, 5vh, 54px) clamp(26px, 4.4vh, 48px); }
+.where-opening h1 { margin-left: -.045em; font-size: clamp(50px, 9vw, 150px); font-weight: 600; line-height: .9; letter-spacing: -.065em; }
+.where-opening p { max-width: 350px; color: var(--secondary); font-size: clamp(15px, 1.22vw, 18px); line-height: 1.55; }
+.where-opening .found-count { min-height: 1.55em; color: var(--ink); font-weight: 600; }
+.tray { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: clamp(12px, 1.7vw, 26px); margin: 0 auto; list-style: none; }
+.tray.few { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: clamp(16px, 3vw, 48px); max-width: 1240px; }
+.tray li { display: grid; }
+.disc { position: relative; display: block; width: 100%; padding: 0; aspect-ratio: 1; border-radius: 50%; background: var(--rule); box-shadow: 0 1px 2px rgb(0 0 0 / 24%), 0 16px 26px -16px rgb(0 0 0 / 60%); transition: transform .3s cubic-bezier(.2, .8, .3, 1), box-shadow .3s ease; }
+.disc canvas { display: block; width: 100%; height: 100%; border-radius: 50%; opacity: 0; transition: opacity .5s ease; }
+.disc.is-drawn canvas { opacity: 1; }
+.disc::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 22%), inset 0 -8px 18px -10px rgb(0 0 0 / 40%); pointer-events: none; }
+.disc:hover { transform: translateY(-5px) scale(1.03); box-shadow: 0 2px 3px rgb(0 0 0 / 20%), 0 26px 32px -18px rgb(0 0 0 / 62%); }
+.disc:focus-visible { outline: 3px solid var(--ink); outline-offset: 5px; }
+/* Found: a gold rim, like a mounted specimen */
+.disc.is-found::before { content: ""; position: absolute; inset: -6px; border: 3px solid var(--gold); border-radius: 50%; }
+.tray-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 28px; margin-top: clamp(34px, 5vh, 56px); }
+.tray-foot .pill { width: auto; padding-left: 24px; gap: 22px; border: 0; font-size: 16px; background: var(--surface); }
+.tray-foot p { color: var(--secondary); font-size: 14px; line-height: 1.6; }
+
+.habits { margin-top: clamp(66px, 11vh, 120px); }
+.habits h2, .where-end h2 { font-size: clamp(32px, 4.3vw, 66px); font-weight: 500; line-height: 1.06; letter-spacing: -.05em; text-wrap: balance; }
+.habits > p { margin-top: 14px; color: var(--secondary); font-size: 16px; line-height: 1.6; }
+.habits ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 clamp(24px, 4vw, 64px); margin: 34px 0 0; padding: 0; list-style: none; }
+.habits li { display: flex; flex-direction: column; padding: 24px 0 30px; border-top: 1px solid var(--rule); }
+.habits h3 { margin: 0 0 8px; font-size: 21px; font-weight: 600; letter-spacing: -.03em; }
+.habits li p { max-width: 340px; color: var(--secondary); font-size: 15px; line-height: 1.6; }
+.habits .tally { display: flex; gap: 7px; margin-top: 16px; }
+.tally i { width: 11px; height: 11px; border-radius: 50%; box-shadow: inset 0 0 0 1.5px var(--secondary); }
+.tally i.is-found { background: var(--gold); box-shadow: none; }
+.where-end { display: flex; align-items: flex-end; justify-content: space-between; gap: 34px 72px; margin-block: clamp(56px, 9vh, 96px) clamp(48px, 8vh, 80px); }
+.where-end > div > p { max-width: 460px; margin-top: 16px; color: var(--secondary); font-size: 16px; line-height: 1.6; }
+.where-end .small { max-width: 320px; color: var(--secondary); font-size: 14px; line-height: 1.65; }
+.plain { margin-top: 40px; line-height: 1.6; }
+.plain li { margin-top: 16px; }
+
+/* Playing */
+.is-playing .foot, .is-playing .tray-view { display: none; }
+.is-playing .top { padding-bottom: 18px; }
+.game { display: grid; grid-template: "panel room" auto "actions room" 1fr / minmax(300px, 420px) minmax(0, 1fr); min-height: calc(100svh - 100px); }
+.panel { grid-area: panel; padding: 6px 34px 0 var(--edge); }
+.panel-top { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 44px; margin-bottom: clamp(10px, 2.4vh, 26px); color: var(--secondary); font-size: 14px; }
+.where-page .to-tray { min-height: 44px; padding: 0 12px 0 0; background: none; color: var(--ink); font-size: 14px; }
+.to-tray:hover { text-decoration: underline; text-underline-offset: 5px; }
+.to-tray:focus-visible, .quiet:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; border-radius: 8px; }
+.loupe { position: relative; width: min(100%, 38svh, 340px); aspect-ratio: 1; border-radius: 50%; box-shadow: 0 0 0 6px var(--paper), 0 0 0 8px var(--ink), 0 26px 34px -18px rgb(0 0 0 / 60%); margin: 8px 8px 0; transition: width .5s cubic-bezier(.3, .72, .16, 1); }
+.loupe canvas { display: block; width: 100%; height: 100%; border-radius: 50%; background: var(--rule); }
+.has-lamp canvas, .has-lamp .glass img { filter: brightness(3.1) contrast(1.05); }
+.words { margin-top: clamp(22px, 3.6vh, 38px); }
+.words h2 { font-size: clamp(24px, 2.2vw, 33px); font-weight: 500; line-height: 1.16; letter-spacing: -.035em; text-wrap: balance; }
+.is-found-now .loupe { width: min(38%, 17svh, 140px); }
+.note p { color: var(--ink); font-size: 17px; line-height: 1.58; }
+.note .source { margin: 10px 0 16px; color: var(--secondary); font-size: 14px; line-height: 1.5; }
+.note .then { margin-top: 16px; padding-left: 16px; border-left: 3px solid var(--gold); }
+.note .way { margin-top: 18px; color: var(--secondary); font-size: 14px; }
+.note .way b { color: var(--ink); font-weight: 600; }
+.actions { grid-area: actions; padding: 18px 34px 34px var(--edge); }
+.actions .hint { margin-bottom: 12px; padding-left: 16px; border-left: 3px solid var(--gold); font-size: 17px; line-height: 1.5; }
+.message { min-height: 1.5em; margin-bottom: 16px; color: var(--secondary); font-size: 16px; line-height: 1.5; }
+.buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; }
+.buttons .pill { width: auto; min-height: 58px; padding-left: 24px; gap: 26px; background: var(--ink); color: var(--paper); font-size: 17px; }
+.buttons .pill:focus-visible, .tray-foot .pill:focus-visible { outline: 3px solid var(--ink); outline-offset: 4px; }
+.buttons .arrow { font-size: 22px; }
+.where-page .quiet { min-height: 48px; padding: 0 4px; background: none; color: var(--ink); font-size: 16px; text-decoration: underline; text-decoration-color: var(--rule); text-decoration-thickness: 2px; text-underline-offset: 7px; }
+.quiet:hover { text-decoration-color: var(--gold); }
+
+.room { grid-area: room; position: relative; display: grid; place-items: center; min-height: 0; padding: clamp(24px, 4.6vh, 60px) clamp(24px, 4vw, 72px); overflow: hidden; background: var(--wall, var(--plaster)); color: var(--on, var(--ink)); transition: background-color .8s ease; forced-color-adjust: none; }
+.lineup { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: end; gap: clamp(24px, 4.6vh, 58px) clamp(18px, 2.8vw, 46px); width: 100%; max-width: min(1180px, 138svh); }
+.lineup button { display: block; width: 100%; padding: 0; background: none; text-align: left; color: var(--ink); transition: opacity .4s ease, transform .3s ease; }
+.lineup img { display: block; width: 100%; height: auto; box-shadow: 0 24px 34px -20px rgb(0 0 0 / 62%), 0 2px 4px rgb(0 0 0 / 24%); transition: transform .3s cubic-bezier(.2, .8, .3, 1); }
+.lineup button:not([aria-disabled="true"]):hover img { transform: translateY(-5px); }
+.lineup button:focus-visible { outline: 3px solid var(--ink); outline-offset: 8px; }
+.lineup span { display: block; min-height: 2.9em; margin-top: 14px; font-size: 13px; line-height: 1.45; }
+.lineup span b { display: block; font-size: 14px; font-weight: 600; }
+.lineup [aria-disabled="true"] { opacity: .2; cursor: default; }
+.lineup [aria-disabled="true"] img { filter: grayscale(1); }
+.lineup.is-leaving button { opacity: 0; }
+
+.hanging { position: relative; width: min(100%, calc((100svh - 230px) * var(--ratio))); }
+.hanging:focus { outline: none; }
+.hanging:focus-visible { outline: 3px solid var(--on); outline-offset: 7px; }
+.hanging > img { display: block; width: 100%; height: auto; box-shadow: 0 34px 54px -22px rgb(0 0 0 / 70%), 0 3px 7px rgb(0 0 0 / 32%); user-select: none; -webkit-user-drag: none; }
+.hanging figcaption { display: block; margin: 0; padding-top: 18px; color: var(--on); font-size: 14px; font-weight: 400; line-height: 1.5; letter-spacing: 0; text-transform: none; }
+.surface { position: absolute; inset: 0; aspect-ratio: var(--ratio); height: auto; cursor: none; touch-action: none; }
+.is-found-now .surface { cursor: zoom-in; touch-action: pan-y; }
+/* What is under the glass matches the piece exactly when it is in the right place. */
+.glass { position: absolute; left: 0; top: 0; z-index: 2; overflow: hidden; border-radius: 50%; background: #000; box-shadow: 0 0 0 3px #f6f5ef, 0 0 0 5px #131311, 0 18px 34px -8px rgb(0 0 0 / 70%); pointer-events: none; will-change: transform; }
+.glass img { position: absolute; left: 0; top: 0; max-width: none; will-change: transform; }
+.glass.is-gliding { transition: transform .14s ease-out; }
+.glass.is-gliding img { transition: transform .14s ease-out; }
+.pin { position: absolute; z-index: 1; width: 16px; height: 16px; margin: -8px; border: 3px solid #f6f5ef; border-radius: 50%; box-shadow: 0 0 0 1.5px #131311; pointer-events: none; }
+.tried { position: absolute; width: 14px; height: 14px; margin: -7px; border: 2px solid #f6f5ef; border-radius: 50%; box-shadow: 0 0 0 1px rgb(19 19 17 / 70%); opacity: .75; pointer-events: none; }
+.shade { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(circle var(--reach) at var(--lx) var(--ly), transparent 94%, rgb(8 8 7 / 70%) 100%); animation: shade-in .6s ease; }
+.spot { position: absolute; border-radius: 50%; transform: translate(-50%, -50%); box-shadow: 0 0 0 3px var(--gold), 0 0 0 5px rgb(19 19 17 / 80%); pointer-events: none; }
+.spot.is-new { animation: spot-in .9s cubic-bezier(.2, .8, .3, 1); }
+.piece-in-flight { position: fixed; z-index: 30; left: 0; top: 0; border-radius: 50%; transform-origin: 0 0; pointer-events: none; box-shadow: 0 0 0 4px #efba2b, 0 30px 50px -14px rgb(0 0 0 / 60%); }
+@keyframes shade-in { from { opacity: 0; } }
+@keyframes spot-in { from { transform: translate(-50%, -50%) scale(2.6); opacity: 0; } }
+
+.sheets { display: none; }
+
+@media (min-width: 901px) and (max-height: 760px) {
+  .loupe { width: min(72%, 32svh); }
+  .note p { font-size: 15px; line-height: 1.5; }
+}
+@media (max-width: 1200px) and (min-width: 901px) {
+  .game { grid-template-columns: minmax(290px, 340px) minmax(0, 1fr); }
+  .panel, .actions { padding-right: 24px; }
+}
+@media (max-width: 900px) {
+  .where-opening, .where-end { display: block; }
+  .where-opening p { max-width: 520px; margin-top: 18px; }
+  .where-opening .found-count { min-height: 0; margin-top: 6px; }
+  .tray, .tray.few { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+  .habits ul { grid-template-columns: 1fr 1fr; }
+  .where-end .small { margin-top: 34px; }
+  .is-playing .top { padding-bottom: 6px; }
+  .game { grid-template: "panel" auto "room" auto "actions" 1fr / minmax(0, 1fr); min-height: calc(100svh - 72px); }
+  .panel { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 22px; align-items: center; padding: 0 24px 22px; }
+  .panel-top { grid-column: 1 / -1; margin-bottom: 6px; }
+  .loupe, .is-found-now .loupe { width: clamp(118px, 35vw, 220px); box-shadow: 0 0 0 4px var(--paper), 0 0 0 6px var(--ink), 0 18px 24px -14px rgb(0 0 0 / 60%); margin: 6px; }
+  .words { margin-top: 0; }
+  .words h2 { font-size: clamp(20px, 5.4vw, 34px); }
+  .is-found-now .panel { display: block; }
+  .is-found-now .loupe { display: none; }
+  .is-found-now .words h2 { font-size: clamp(27px, 7vw, 40px); }
+  .is-found-now .game, .game.is-found-now { grid-template-areas: "room" "panel" "actions"; grid-template-rows: auto auto 1fr; }
+  .is-found-now .panel { padding-top: 10px; padding-bottom: 6px; }
+  .room { padding: 26px 24px 20px; }
+  /* A lifted loupe may rise over the words, but never widens the page. */
+  .is-looking .room { z-index: 2; padding: 22px 0 14px; overflow: visible; overflow-x: clip; }
+  .is-found-now .message { display: none; }
+  .is-looking .hanging figcaption { padding-inline: 24px; }
+  .hanging { width: min(100%, calc((100svh - 300px) * var(--ratio))); }
+  .actions { position: sticky; bottom: 0; z-index: 10; align-self: end; padding: 12px 24px max(16px, env(safe-area-inset-bottom)); background: var(--paper); box-shadow: 0 -1px 0 var(--rule); }
+  .message { margin-bottom: 12px; }
+}
+@media (max-width: 620px) {
+  .lineup { grid-template-columns: 1fr 1fr; gap: 20px 18px; }
+  .lineup span { margin-top: 9px; font-size: 12px; }
+  .lineup span b { font-size: 13px; }
+  .habits ul { grid-template-columns: 1fr; }
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .where-page { --plaster: #2b2a26; } }
+:root[data-theme="dark"] .where-page { --plaster: #2b2a26; }
+@media (prefers-reduced-motion: reduce) {
+  .where-page *, .where-page *::before, .where-page *::after { animation: none !important; transition: none !important; }
+}
+
+/* On paper: the pieces, then the paintings, then the answers */
+@media print {
+  @page { margin: 12mm; }
+  /* The page color sits on the root, and a dark one would use all the ink. */
+  :root:has(.where-page) { background: #fff !important; }
+  .where-page { background: #fff; color: #131311; }
+  .where-page > :not(.sheets) { display: none !important; }
+  .sheets { display: block; font-size: 9pt; line-height: 1.4; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+  .sheets h2 { margin: 0 0 2mm; font-size: 22pt; font-weight: 600; line-height: 1.05; letter-spacing: -.05em; }
+  .sheets > section > p { max-width: 150mm; margin: 0 0 6mm; }
+  .sheets section + section { break-before: page; }
+  .sheets ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 5mm 6mm; }
+  .sheets li { break-inside: avoid; }
+  .sheets b { font-weight: 600; }
+  .sheet-pieces ol { grid-template-columns: repeat(4, 1fr); }
+  .sheet-pieces img { display: block; width: 40mm; height: 40mm; border-radius: 50%; margin-bottom: 2mm; }
+  .sheet-wall ol { grid-template-columns: repeat(3, 1fr); }
+  .sheet-wall img { display: block; width: 100%; height: auto; margin-bottom: 1mm; }
+  .sheet-answers ol { grid-template-columns: 1fr 1fr; gap: 5mm 8mm; }
+  .sheet-answers .where-it-is { position: relative; margin-bottom: 1.5mm; }
+  .sheet-answers img { display: block; width: 100%; height: auto; }
+  .sheet-answers i { position: absolute; border: .8mm solid #efba2b; border-radius: 50%; outline: .3mm solid #131311; transform: translate(-50%, -50%); }
+}

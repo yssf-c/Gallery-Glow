@@ -179,3 +179,17 @@ html { scroll-behavior: smooth; }
   .lifetime-notes { flex-direction: column; gap: 14px; }
 }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+/* Every color in the collection, on its way to the color atlas. */
+.atlas-ribbon { display: block; margin-top: 64px; text-decoration: none; }
+.atlas-ribbon-colors { display: block; height: 72px; forced-color-adjust: none; }
+.atlas-ribbon .text-link { margin-top: 12px; text-decoration: underline; }
+.atlas-ribbon:hover .text-link { text-decoration-color: var(--gold); }
+.piece-strip { display: block; margin-top: 40px; text-decoration: none; }
+.piece-strip-discs { display: flex; gap: clamp(12px, 2vw, 28px); forced-color-adjust: none; }
+.piece-strip i { flex: 0 1 132px; aspect-ratio: 1; border-radius: 50%; box-shadow: inset 0 0 0 1px rgb(255 255 255 / 22%), 0 16px 24px -16px rgb(0 0 0 / 60%); }
+.piece-strip .text-link { margin-top: 14px; text-decoration: underline; }
+.piece-strip:hover .text-link { text-decoration-color: var(--gold); }
+@media (max-width: 760px) {
+  .atlas-ribbon { margin-top: 36px; }
+  .atlas-ribbon-colors { height: 56px; }
+}

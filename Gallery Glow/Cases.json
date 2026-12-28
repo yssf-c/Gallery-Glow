@@ -1,0 +1,741 @@
+{
+  "habits": [
+    {
+      "id": "edges",
+      "title": "Start at the edges",
+      "note": "The middle gets all the attention. Painters know that, and hide things in the corners."
+    },
+    {
+      "id": "light",
+      "title": "Follow the light",
+      "note": "Ask what the light touches first. Somebody decided that."
+    },
+    {
+      "id": "hand",
+      "title": "Look for the hand",
+      "note": "A signature, a join, one thick stroke. Find where the picture admits it was made."
+    },
+    {
+      "id": "small",
+      "title": "Find the smallest thing",
+      "note": "One tiny figure or tree tells you how big everything else is."
+    },
+    {
+      "id": "odd",
+      "title": "Ask what doesn’t belong",
+      "note": "When something looks out of place, it’s usually there for a reason."
+    },
+    {
+      "id": "missing",
+      "title": "Notice what’s missing",
+      "note": "An empty chair, a blank patch, no door. Leaving things out is a choice too."
+    }
+  ],
+  "cases": [
+    {
+      "id": "cash-register",
+      "painting": "Hopper/Nighthawks",
+      "x": 0.263,
+      "y": 0.508,
+      "r": 0.046,
+      "habit": "missing",
+      "title": "The cash register across the street",
+      "looks": "A small pale machine alone on a wooden counter, in a dark window. A slanting band of blue-green light falls beside it.",
+      "clue": "The shop is shut and the shelves are bare. One thing was left behind.",
+      "nudge": "It’s late, and this is a city.",
+      "where": "Everyone looks into the bright window. Try the dark one across the street.",
+      "found": "It’s the one thing you can name in all those shop windows. Hopper emptied the street, then left a cash register where the diner’s light could just reach it. The shop has closed. The money machine is still on show.",
+      "then": "Follow the wedge of light back to where it comes from.",
+      "suspects": [
+        "Bierstadt/Among_the_Sierra_Nevada",
+        "Hiroshige/Eight_Views_of_Kanazawa_at_Night",
+        "Leutze/Washington_Crossing_the_Delaware",
+        "Munch/Linde_Frieze",
+        "Homer/Breezing_Up"
+      ]
+    },
+    {
+      "id": "bird-pots",
+      "painting": "Avercamp/Winter_Landscape_with_Ice_Skaters",
+      "x": 0.213,
+      "y": 0.6,
+      "r": 0.034,
+      "habit": "odd",
+      "title": "Rooms to let, for birds",
+      "looks": "Four round pink clay pots fixed to a brick gable, around a small shuttered window. A black bird sits on the roof.",
+      "clue": "Someone has hung up four pots, far too high to cook with.",
+      "nudge": "The river in this picture is frozen.",
+      "where": "Look up at the big brick house on the left.",
+      "found": "Those little jugs make good rooms for birds. People hung pots like these high on walls so starlings would nest there. A handle for a hook, a door for a beak. How many rooms are free?",
+      "then": "Count the birds in the tree on the left before you look at another skater.",
+      "suspects": [
+        "Cropsey/Autumn_On_the_Hudson_River",
+        "Boudin/The_Beach_at_Villerville",
+        "Cuyp/Landscape_with_Herdsmen",
+        "Constable/Wivenhoe_Park",
+        "Morisot/The_Harbor_at_Lorient"
+      ]
+    },
+    {
+      "id": "shell-hinge",
+      "painting": "Botticelli/Birth_of_Venus",
+      "x": 0.475,
+      "y": 0.868,
+      "r": 0.058,
+      "habit": "odd",
+      "title": "The hinge of the shell",
+      "looks": "A fan of golden ribs spreads out between two bare feet, above curling grey-green foam.",
+      "clue": "It looks like a sunrise. It’s nearly underwater.",
+      "nudge": "Somebody has just arrived by sea.",
+      "where": "Look beneath her, where all the ribs of the shell meet.",
+      "found": "Every rib in the shell runs down to this point, right below her weight. Botticelli tucked a second, smaller fan under the big one and touched both with gold. The foam curls round it like lace.",
+      "then": "Look at her feet. Would you call that standing? She hardly presses down at all.",
+      "suspects": [
+        "Monet/Stacks_of_Wheat_End_of_Summer",
+        "Hokusai/Fine_Wind_Clear_Weather",
+        "Michelangelo/Creation_of_Adam",
+        "Church/Heart_of_the_Andes",
+        "Munch/Linde_Frieze"
+      ]
+    },
+    {
+      "id": "morning-star",
+      "painting": "Leutze/Washington_Crossing_the_Delaware",
+      "x": 0.275,
+      "y": 0.142,
+      "r": 0.042,
+      "habit": "light",
+      "title": "One star left",
+      "looks": "A single white star with a faint glow around it, in a cloudy grey and pink sky.",
+      "clue": "It’s the smallest thing in the picture, and it’s ahead of everyone.",
+      "nudge": "There are far too many people in one small boat.",
+      "where": "Look up and to the left, where the sky is empty.",
+      "found": "The crossing took place after dark. Leutze lets us see as far as the horizon, but keeps a single star in the sky. Follow the line from the tip of the boat. It points almost straight at the star.",
+      "then": "Follow the light down from the star. Whose face does it reach first?",
+      "suspects": [
+        "Boudin/The_Beach_at_Villerville",
+        "Monet/Stacks_of_Wheat_End_of_Summer",
+        "Monet/Cliffs_at_Pourville",
+        "Lane/Becalmed_off_Halfway_Rock",
+        "Avercamp/Winter_Landscape_with_Ice_Skaters"
+      ]
+    },
+    {
+      "id": "sail-patch",
+      "painting": "Lane/Becalmed_off_Halfway_Rock",
+      "x": 0.342,
+      "y": 0.62,
+      "r": 0.036,
+      "habit": "odd",
+      "title": "A patched sail",
+      "looks": "Pale orange patches in a grey sail, like strips of tape. The sky glows past the edge of the cloth.",
+      "clue": "A patch of light, or a patch of cloth?",
+      "nudge": "There’s no wind at all.",
+      "where": "Check the sails of the big ship on the left.",
+      "found": "One sail is a little quilt of different whites. Follow a seam with your eye. Where does it turn a corner? The rigging makes a second set of lines, as fine as the stitches on a real patch.",
+      "then": "There are more patches on this ship. Try the sails nearer the front.",
+      "suspects": [
+        "Homer/Breezing_Up",
+        "Morisot/The_Harbor_at_Lorient",
+        "Leutze/Washington_Crossing_the_Delaware",
+        "Boudin/The_Beach_at_Villerville",
+        "Cuyp/Landscape_with_Herdsmen"
+      ]
+    },
+    {
+      "id": "third-hand",
+      "painting": "Michelangelo/Creation_of_Adam",
+      "x": 0.125,
+      "y": 0.893,
+      "r": 0.045,
+      "habit": "edges",
+      "title": "The third hand",
+      "looks": "A brown hand grips blue-grey cloth beside green fruit shaped like acorns. Pale skin curves above it.",
+      "clue": "The most famous hands in art are in this picture. This isn’t one of them.",
+      "nudge": "It was painted on a ceiling.",
+      "where": "Leave the two fingers alone. Look in the bottom left corner.",
+      "found": "It belongs to a figure sitting on the frame, beside a garland of oak leaves and acorns. A little family emblem has crept in. The pope who commissioned the ceiling was a Della Rovere. His family’s badge was an oak.",
+      "then": "Now go back to the famous two. Which hand is doing all the work?",
+      "suspects": [
+        "Botticelli/Birth_of_Venus",
+        "Leutze/Washington_Crossing_the_Delaware",
+        "Munch/Linde_Frieze",
+        "Church/Heart_of_the_Andes",
+        "Homer/Breezing_Up"
+      ]
+    },
+    {
+      "id": "last-snow",
+      "painting": "Hokusai/Fine_Wind_Clear_Weather",
+      "x": 0.81,
+      "y": 0.5,
+      "r": 0.043,
+      "habit": "missing",
+      "title": "Bare paper",
+      "looks": "Thin white streaks run down a rust-red slope. Fine level lines cross the red, like the grain of a plank.",
+      "clue": "The brightest white in this picture isn’t paint, and it isn’t ink.",
+      "nudge": "There’s one mountain, and there are no people.",
+      "where": "Follow the snow down from the top until it runs out.",
+      "found": "The snow is the paper itself, left unprinted. And those fine lines across the red are the grain of the wooden block, pressed into the sheet along with the ink. You’re looking at a mountain and a plank at the same time.",
+      "then": "Find the grain in the blue sky too. That came from another block.",
+      "suspects": [
+        "Hopper/Nighthawks",
+        "Cropsey/Autumn_On_the_Hudson_River",
+        "Munch/Linde_Frieze",
+        "Hiroshige/Eight_Views_of_Kanazawa_at_Night",
+        "Michelangelo/Creation_of_Adam"
+      ]
+    },
+    {
+      "id": "donkey-cart",
+      "painting": "Constable/Wivenhoe_Park",
+      "x": 0.11,
+      "y": 0.58,
+      "r": 0.032,
+      "habit": "edges",
+      "title": "The donkey cart",
+      "looks": "A donkey pulls a little cart across a field. Someone in red and white sits in it, near a thin tree with a wooden guard.",
+      "clue": "She’s going for a drive, right at the edge of the picture. She only just fits.",
+      "nudge": "There are cows on one side of the water and swans in the middle.",
+      "where": "Follow the meadow to its far left end.",
+      "found": "Constable extended the canvas by more than three inches on each side. Look what fits in the extra space on the left. The owner’s daughter is out for a drive in her donkey cart.",
+      "then": "Look for the deer house at the far right. How close is it to the other edge?",
+      "suspects": [
+        "Cuyp/Landscape_with_Herdsmen",
+        "Cropsey/Autumn_On_the_Hudson_River",
+        "Post/A_Brazilian_Landscape",
+        "Bierstadt/Among_the_Sierra_Nevada",
+        "Church/Heart_of_the_Andes"
+      ]
+    },
+    {
+      "id": "one-hand",
+      "painting": "Morisot/The_Harbor_at_Lorient",
+      "x": 0.855,
+      "y": 0.562,
+      "r": 0.034,
+      "habit": "hand",
+      "title": "A hand, in one touch",
+      "looks": "A soft orange-pink shape sits among loose strokes of white and lilac.",
+      "clue": "An apricot? A shell? You know what this is. You’re just too close.",
+      "nudge": "The person in front isn’t looking at the view.",
+      "where": "It belongs to the woman with the parasol.",
+      "found": "It’s the hand holding the parasol. Try counting the fingers. Morisot lets a single patch of color do the work of five. The woman by the water is her sister Edma.",
+      "then": "Look at the masts across the harbor. They got finer lines than her fingers did.",
+      "suspects": [
+        "Monet/Stacks_of_Wheat_End_of_Summer",
+        "Botticelli/Birth_of_Venus",
+        "Boudin/The_Beach_at_Villerville",
+        "Monet/Cliffs_at_Pourville",
+        "Munch/Linde_Frieze"
+      ]
+    },
+    {
+      "id": "grove",
+      "painting": "Bierstadt/Among_the_Sierra_Nevada",
+      "x": 0.29,
+      "y": 0.75,
+      "r": 0.048,
+      "habit": "small",
+      "title": "The trees that measure the mountain",
+      "looks": "A row of small dark trees on a low shore, with a strip of white light behind them and still grey water below.",
+      "clue": "It could be an old black-and-white photograph. The rest of the picture is full of gold.",
+      "nudge": "Some of the visitors here have antlers.",
+      "where": "Follow the far shore to the left, to the foot of the cliff.",
+      "found": "They look like weeds. They’re full-grown trees, and once you know that, the cliff behind them climbs out of sight. Bierstadt needed something small to make everything else enormous.",
+      "then": "Hide the trees behind your thumb. See how the cliff shrinks?",
+      "suspects": [
+        "Hopper/Nighthawks",
+        "Avercamp/Winter_Landscape_with_Ice_Skaters",
+        "Hiroshige/Eight_Views_of_Kanazawa_at_Night",
+        "Lane/Becalmed_off_Halfway_Rock",
+        "Post/A_Brazilian_Landscape"
+      ]
+    },
+    {
+      "id": "yellow-straw",
+      "painting": "Monet/Stacks_of_Wheat_End_of_Summer",
+      "x": 0.845,
+      "y": 0.735,
+      "r": 0.048,
+      "habit": "light",
+      "title": "A straw in the sun",
+      "looks": "Loose strokes of red, brown and violet, crossed by one bright flick of yellow. Below them is a band of blue.",
+      "clue": "One streak of pure yellow, and it lands in the shade.",
+      "nudge": "It’s a field after the harvest.",
+      "where": "Look at the foot of the larger stack.",
+      "found": "The stack stands between us and the sun, so this side is all shadow. A few loose stalks stick out just far enough to catch the light, and Monet puts them in with yellow that looks straight from the tube. Everything around it turns cooler.",
+      "then": "Look at the shadow on the ground. You won’t find any black in it.",
+      "suspects": [
+        "Cropsey/Autumn_On_the_Hudson_River",
+        "Munch/Linde_Frieze",
+        "Monet/Cliffs_at_Pourville",
+        "Church/Heart_of_the_Andes",
+        "Boudin/The_Beach_at_Villerville"
+      ]
+    },
+    {
+      "id": "shed-signature",
+      "painting": "Avercamp/Winter_Landscape_with_Ice_Skaters",
+      "x": 0.928,
+      "y": 0.795,
+      "r": 0.036,
+      "habit": "hand",
+      "title": "Signed on a shed",
+      "looks": "White scratched letters and stick figures on a grey wooden shed. A pink pot hangs above them, and a man in a cap passes below.",
+      "clue": "The painter wrote his name here the way a bored boy would.",
+      "nudge": "There must be a hundred people in this picture, and all of them are cold.",
+      "where": "Go to the right edge and look for bare boards under a crooked tree.",
+      "found": "Between the doodles are the letters HAenricus and Av. The H and A share a stroke. That’s Hendrick Avercamp, signing his name on the side of a shed. How many skaters must have gone right past it?",
+      "then": "The drawings around the name are his too. What do you think they show?",
+      "suspects": [
+        "Cuyp/Landscape_with_Herdsmen",
+        "Constable/Wivenhoe_Park",
+        "Bierstadt/Among_the_Sierra_Nevada",
+        "Klimt/curled_up_girl_on_bed_1974.83.1",
+        "Boudin/The_Beach_at_Villerville"
+      ]
+    },
+    {
+      "id": "moon-geese",
+      "painting": "Hiroshige/Eight_Views_of_Kanazawa_at_Night",
+      "x": 0.602,
+      "y": 0.163,
+      "r": 0.045,
+      "habit": "small",
+      "title": "Geese across the moon",
+      "looks": "A line of tiny black birds crosses the bottom of a pale moon and trails away down the sky.",
+      "clue": "A row of commas and one very large full stop.",
+      "nudge": "This view comes in three pieces.",
+      "where": "Look up.",
+      "found": "The moon gives you a piece of white sky to count the birds against. When they cross its edge, do you lose any? Look how far the line continues into the blue.",
+      "then": "Find the triangle of a sail. What shape would you give it if it were as small as one bird?",
+      "suspects": [
+        "Hokusai/Fine_Wind_Clear_Weather",
+        "Lane/Becalmed_off_Halfway_Rock",
+        "Monet/Cliffs_at_Pourville",
+        "Constable/Wivenhoe_Park",
+        "Cuyp/Landscape_with_Herdsmen"
+      ]
+    },
+    {
+      "id": "stone-eye",
+      "painting": "Munch/Linde_Frieze",
+      "x": 0.27,
+      "y": 0.79,
+      "r": 0.045,
+      "habit": "odd",
+      "title": "A stone like an eye",
+      "looks": "A pink shape ringed in dark purple, on swirling green and yellow grass.",
+      "clue": "It seems to be looking back at you.",
+      "nudge": "A clump of trees takes up the middle.",
+      "where": "Look in the grass, below the trees and to the left.",
+      "found": "It’s a stone on a lawn. But Munch painted this for Dr. Max Linde, and Linde was an eye doctor. Nobody can say if that’s a joke. It’s hard to unsee.",
+      "then": "There’s another one hiding in the bushes on the right.",
+      "suspects": [
+        "Monet/Stacks_of_Wheat_End_of_Summer",
+        "Cropsey/Autumn_On_the_Hudson_River",
+        "Botticelli/Birth_of_Venus",
+        "Hokusai/Fine_Wind_Clear_Weather",
+        "Morisot/The_Harbor_at_Lorient"
+      ]
+    },
+    {
+      "id": "tree-name",
+      "painting": "Church/Heart_of_the_Andes",
+      "x": 0.077,
+      "y": 0.845,
+      "r": 0.046,
+      "habit": "light",
+      "title": "The painter’s name on a tree",
+      "looks": "A pale tree trunk in a patch of sunlight, wrapped in vines, with red flowers and bare twigs beside it.",
+      "clue": "In all this forest, the sun picked out one tree.",
+      "nudge": "There’s snow and jungle in the same view.",
+      "where": "Go to the lower left corner and find the brightest bark.",
+      "found": "Church painted his name and the year 1859 into the bark, as though he’d stood here with a knife. The pale trunk catches the sun. Can you still pick it out when you step right back?",
+      "then": "Follow the sunlight from the tree to the path. Who else does it find?",
+      "suspects": [
+        "Cropsey/Autumn_On_the_Hudson_River",
+        "Constable/Wivenhoe_Park",
+        "Bierstadt/Among_the_Sierra_Nevada",
+        "Post/A_Brazilian_Landscape",
+        "Botticelli/Birth_of_Venus"
+      ]
+    },
+    {
+      "id": "empty-chairs",
+      "painting": "Boudin/The_Beach_at_Villerville",
+      "x": 0.942,
+      "y": 0.81,
+      "r": 0.045,
+      "habit": "missing",
+      "title": "The empty chairs",
+      "looks": "Two pale wooden chairs on brown sand, painted so thinly that the beach shows through.",
+      "clue": "Two seats free, and the show isn’t over.",
+      "nudge": "It’s a windy evening, and everyone dressed up.",
+      "where": "Go right, past the last of the people.",
+      "found": "The sun is going down behind the crowd, and most of them are looking at each other. At the end of the row there are chairs nobody wants. Boudin has left you a seat, with a better view than theirs.",
+      "then": "Sit down for a minute. How much of this picture is sky?",
+      "suspects": [
+        "Morisot/The_Harbor_at_Lorient",
+        "Cuyp/Landscape_with_Herdsmen",
+        "Avercamp/Winter_Landscape_with_Ice_Skaters",
+        "Homer/Breezing_Up",
+        "Hopper/Nighthawks"
+      ]
+    },
+    {
+      "id": "blue-palms",
+      "painting": "Post/A_Brazilian_Landscape",
+      "x": 0.485,
+      "y": 0.555,
+      "r": 0.034,
+      "habit": "small",
+      "title": "Palms on the horizon",
+      "looks": "A row of tiny blue palm trees on a low ridge under a pale sky, with a strip of water below.",
+      "clue": "This is what far away looks like.",
+      "nudge": "The people in front are carrying heavy loads.",
+      "where": "Follow the horizon to the middle.",
+      "found": "Those blue marks are palm trees. Near us the greens come in handfuls, leaf by leaf. Farther away they fade to a single blue. The palms tell you how much air lies between here and the ridge.",
+      "then": "Look at who is carrying the baskets. Dutch Brazil ran on sugar and enslaved labor, and nothing in this calm view says so.",
+      "suspects": [
+        "Constable/Wivenhoe_Park",
+        "Church/Heart_of_the_Andes",
+        "Hiroshige/Eight_Views_of_Kanazawa_at_Night",
+        "Monet/Cliffs_at_Pourville",
+        "Cuyp/Landscape_with_Herdsmen"
+      ]
+    },
+    {
+      "id": "anchor",
+      "painting": "Homer/Breezing_Up",
+      "x": 0.27,
+      "y": 0.505,
+      "r": 0.038,
+      "habit": "missing",
+      "title": "The anchor",
+      "looks": "The curved arm of an iron anchor beside the foot of a wooden mast, against a grey sky.",
+      "clue": "Somebody used to sit here. Now there’s this.",
+      "nudge": "Everyone aboard is leaning the same way.",
+      "where": "Look toward the front of the boat, just behind the mast.",
+      "found": "There’s room for another passenger here. In an earlier painting, The Flirt, that place was taken. In this version Homer gives it to an anchor. Now the curve of the iron stands clear against the sky.",
+      "then": "Look at the horizon, then at the boat. How far is it leaning?",
+      "suspects": [
+        "Leutze/Washington_Crossing_the_Delaware",
+        "Lane/Becalmed_off_Halfway_Rock",
+        "Morisot/The_Harbor_at_Lorient",
+        "Boudin/The_Beach_at_Villerville",
+        "Hopper/Nighthawks"
+      ]
+    },
+    {
+      "id": "gold-stitches",
+      "painting": "Botticelli/Birth_of_Venus",
+      "x": 0.94,
+      "y": 0.35,
+      "r": 0.048,
+      "habit": "light",
+      "title": "Gold on the tree trunks",
+      "looks": "Red-gold hair blows across slim tree trunks. Each trunk has a line of short gold stitches down one side.",
+      "clue": "Someone has sewn up the trees with gold thread.",
+      "nudge": "In this picture, even the wind has a face.",
+      "where": "Go to the wood at the right edge, behind the woman with the cloak.",
+      "found": "Those short dashes are lines of gold, laid along one side of each trunk to catch the light. There’s more on the leaves and in the hair. By candlelight, the whole wood would have flickered.",
+      "then": "Look for the same gold in Venus’s hair, then in the wings on the left.",
+      "suspects": [
+        "Church/Heart_of_the_Andes",
+        "Cropsey/Autumn_On_the_Hudson_River",
+        "Munch/Linde_Frieze",
+        "Michelangelo/Creation_of_Adam",
+        "Bierstadt/Among_the_Sierra_Nevada"
+      ]
+    },
+    {
+      "id": "pointing-finger",
+      "painting": "Cuyp/Landscape_with_Herdsmen",
+      "x": 0.748,
+      "y": 0.485,
+      "r": 0.04,
+      "habit": "small",
+      "title": "One pointing finger",
+      "looks": "A herdsman in a black feathered cap reaches past a wooden staff and points, just behind a rider’s red cloak.",
+      "clue": "Somebody here is giving directions.",
+      "nudge": "The cows are taller than the church.",
+      "where": "Find the man on the black horse. Who is he talking to?",
+      "found": "Almost nothing moves in this painting. The cows don’t, and neither does the air. Then one finger comes up against the pale sky, and there’s a conversation. The rider has his back to us, so the finger has to do the talking.",
+      "then": "Notice how low we are. Cuyp has put us down in the grass, looking up at cattle.",
+      "suspects": [
+        "Leutze/Washington_Crossing_the_Delaware",
+        "Avercamp/Winter_Landscape_with_Ice_Skaters",
+        "Homer/Breezing_Up",
+        "Constable/Wivenhoe_Park",
+        "Post/A_Brazilian_Landscape"
+      ]
+    },
+    {
+      "id": "paper-seam",
+      "painting": "Hiroshige/Eight_Views_of_Kanazawa_at_Night",
+      "x": 0.397,
+      "y": 0.63,
+      "r": 0.045,
+      "habit": "hand",
+      "title": "Where the paper ends",
+      "looks": "Three small boats on turquoise water, with a thin pale line running straight down between them.",
+      "clue": "A straight line crosses the sea. It isn’t a mast, and nobody drew it.",
+      "nudge": "It’s night, but you can see for miles.",
+      "where": "There are two of these lines, from top to bottom. You want the left one, down among the boats.",
+      "found": "It’s the join between two sheets of paper. A view this wide was printed on three separate sheets and set side by side. Each had to work on its own, and the coast had to carry on across the gap.",
+      "then": "Cover the two outer sheets with your hands. Is the middle one still a picture?",
+      "suspects": [
+        "Monet/Cliffs_at_Pourville",
+        "Lane/Becalmed_off_Halfway_Rock",
+        "Morisot/The_Harbor_at_Lorient",
+        "Munch/Linde_Frieze",
+        "Hokusai/Fine_Wind_Clear_Weather"
+      ]
+    },
+    {
+      "id": "london-rock",
+      "painting": "Cropsey/Autumn_On_the_Hudson_River",
+      "x": 0.405,
+      "y": 0.926,
+      "r": 0.04,
+      "habit": "odd",
+      "title": "London, 1860",
+      "looks": "Dark handwriting runs along a sunlit rock, among red and brown leaves.",
+      "clue": "The view is American. Read the small print.",
+      "nudge": "The leaves are the loudest thing in it.",
+      "where": "It’s on the long flat rock at the bottom, just left of the middle.",
+      "found": "A painting of New York, signed in London in 1860. Cropsey showed real North American leaves beside the painting. Imagine holding one of them up against that hillside.",
+      "then": "Which color here would you have doubted?",
+      "suspects": [
+        "Church/Heart_of_the_Andes",
+        "Bierstadt/Among_the_Sierra_Nevada",
+        "Munch/Linde_Frieze",
+        "Constable/Wivenhoe_Park",
+        "Cuyp/Landscape_with_Herdsmen"
+      ]
+    },
+    {
+      "id": "steamer",
+      "painting": "Monet/Cliffs_at_Pourville",
+      "x": 0.368,
+      "y": 0.392,
+      "r": 0.036,
+      "habit": "odd",
+      "title": "Smoke among the sails",
+      "looks": "A few grey-blue strokes on pale water make a ship with masts. Dark smoke curls up beside it.",
+      "clue": "Everyone else out here is using the wind.",
+      "nudge": "Two people have found the best view.",
+      "where": "Look out to sea on the left, just below the horizon.",
+      "found": "Smoke, in a bay full of sails. Monet gives the ship a couple of dozen quick grey strokes and lets the pale sea do the rest. Up close, it’s barely a ship at all.",
+      "then": "How many sails can you count? The far ones are a single touch of the brush.",
+      "suspects": [
+        "Morisot/The_Harbor_at_Lorient",
+        "Lane/Becalmed_off_Halfway_Rock",
+        "Hiroshige/Eight_Views_of_Kanazawa_at_Night",
+        "Boudin/The_Beach_at_Villerville",
+        "Monet/Stacks_of_Wheat_End_of_Summer"
+      ]
+    },
+    {
+      "id": "kitchen-door",
+      "painting": "Hopper/Nighthawks",
+      "x": 0.947,
+      "y": 0.475,
+      "r": 0.048,
+      "habit": "missing",
+      "title": "The only door",
+      "looks": "An orange door with a small square window, in a pale yellow wall. A dark upright bar crosses the view.",
+      "clue": "One way out, and it doesn’t lead to the street.",
+      "nudge": "The light inside is electric. Outside, there isn’t any.",
+      "where": "Go to the far end of the counter, past the coffee urns.",
+      "found": "It probably leads to the kitchen. Look all the way around the glass and you won’t find another door. Hopper gives us an enormous window and no way in, so we stay out here on the pavement, watching.",
+      "then": "Count the empty stools along the glass.",
+      "suspects": [
+        "Munch/Linde_Frieze",
+        "Monet/Stacks_of_Wheat_End_of_Summer",
+        "Hokusai/Fine_Wind_Clear_Weather",
+        "Avercamp/Winter_Landscape_with_Ice_Skaters",
+        "Morisot/The_Harbor_at_Lorient"
+      ]
+    },
+    {
+      "id": "boot",
+      "painting": "Leutze/Washington_Crossing_the_Delaware",
+      "x": 0.158,
+      "y": 0.725,
+      "r": 0.042,
+      "habit": "edges",
+      "title": "A boot against the ice",
+      "looks": "A brown boot pushes against a block of blue-green ice. The tip of a pole touches the ice above it.",
+      "clue": "He was given a pole. He’s using his foot.",
+      "nudge": "The weather is terrible, and the posture is excellent.",
+      "where": "Go to the very front of the boat, down at the water.",
+      "found": "Everyone looks at the man standing up. The work gets done down here, by someone shoving ice away with his boot. Leutze painted the scene in Düsseldorf, with the Rhine standing in for the Delaware.",
+      "then": "Go along the boat and see what each pair of hands is doing.",
+      "suspects": [
+        "Homer/Breezing_Up",
+        "Avercamp/Winter_Landscape_with_Ice_Skaters",
+        "Bierstadt/Among_the_Sierra_Nevada",
+        "Lane/Becalmed_off_Halfway_Rock",
+        "Church/Heart_of_the_Andes"
+      ]
+    },
+    {
+      "id": "village",
+      "painting": "Church/Heart_of_the_Andes",
+      "x": 0.422,
+      "y": 0.65,
+      "r": 0.038,
+      "habit": "small",
+      "title": "A village by the water",
+      "looks": "A small white church with a tower and a few low houses on the far side of a lake. The tower is reflected in the water.",
+      "clue": "People live here. Most visitors never notice them.",
+      "nudge": "The mountain behind it has snow on top.",
+      "where": "Find the still water in the middle distance, to the left of the waterfall.",
+      "found": "There’s a church, a few roofs and a reflection. You could cover all of it with a thumb, and yet it changes everything around it. Now you know how big the mountain is.",
+      "then": "There’s a cross in the foreground. Go from the cross to this church, and from the church to the snow.",
+      "suspects": [
+        "Constable/Wivenhoe_Park",
+        "Post/A_Brazilian_Landscape",
+        "Cropsey/Autumn_On_the_Hudson_River",
+        "Cuyp/Landscape_with_Herdsmen",
+        "Morisot/The_Harbor_at_Lorient"
+      ]
+    },
+    {
+      "id": "bed-corner",
+      "painting": "Klimt/curled_up_girl_on_bed_1974.83.1",
+      "x": 0.885,
+      "y": 0.6,
+      "r": 0.045,
+      "habit": "missing",
+      "title": "The corner of the bed",
+      "looks": "A pencil line slopes down to a sharp corner, then drops straight down. A lighter curve sits inside it, on blank warm paper.",
+      "clue": "Two lines meet. That’s the whole bed.",
+      "nudge": "There’s no paint in this one at all.",
+      "where": "Follow the longest line to the right until it turns.",
+      "found": "Around the girl’s hair the pencil goes round and round. Down here, Klimt needs one corner. It turns empty paper into a mattress, and the whole drawing rests on it.",
+      "then": "Cover the corner with your thumb. What is she lying on now?",
+      "suspects": [
+        "Michelangelo/Creation_of_Adam",
+        "Avercamp/Winter_Landscape_with_Ice_Skaters",
+        "Monet/Stacks_of_Wheat_End_of_Summer",
+        "Boudin/The_Beach_at_Villerville",
+        "Hiroshige/Eight_Views_of_Kanazawa_at_Night"
+      ]
+    },
+    {
+      "id": "sand-child",
+      "painting": "Boudin/The_Beach_at_Villerville",
+      "x": 0.262,
+      "y": 0.826,
+      "r": 0.033,
+      "habit": "hand",
+      "title": "A child in the sand",
+      "looks": "A small hunched shape on brown sand: a cream top, a red middle and a blue-grey base.",
+      "clue": "Cream, red, blue. Step back, and someone is playing.",
+      "nudge": "The sun is going down, and nobody is watching it.",
+      "where": "Look low and to the left, near the standing man with the stick.",
+      "found": "A straw hat, a red jacket and a blue skirt, with no line drawn around any of them. Up close it nearly falls apart. The grown-ups are busy with each other. The child is the only one busy with the beach.",
+      "then": "Find the dog. Boudin made it the same way, in a handful of dabs.",
+      "suspects": [
+        "Avercamp/Winter_Landscape_with_Ice_Skaters",
+        "Leutze/Washington_Crossing_the_Delaware",
+        "Post/A_Brazilian_Landscape",
+        "Munch/Linde_Frieze",
+        "Morisot/The_Harbor_at_Lorient"
+      ]
+    },
+    {
+      "id": "bulrush",
+      "painting": "Botticelli/Birth_of_Venus",
+      "x": 0.135,
+      "y": 0.79,
+      "r": 0.055,
+      "habit": "edges",
+      "title": "Bulrushes by the sea",
+      "looks": "Two golden-brown bulrushes in front of pale green water. The waves are drawn as small white V shapes.",
+      "clue": "These belong beside a pond. This isn’t a pond.",
+      "nudge": "Roses are falling on this water.",
+      "where": "Try the lower left corner, close to the front.",
+      "found": "These tall stems make a little fence where the waves meet the shore. Now look at the sea. It’s made of the same few tiny marks, row after row, all the way to the horizon.",
+      "then": "Compare these waves with the foam under the shell. One is a pattern. The other moves.",
+      "suspects": [
+        "Monet/Cliffs_at_Pourville",
+        "Lane/Becalmed_off_Halfway_Rock",
+        "Hiroshige/Eight_Views_of_Kanazawa_at_Night",
+        "Morisot/The_Harbor_at_Lorient",
+        "Hokusai/Fine_Wind_Clear_Weather"
+      ]
+    },
+    {
+      "id": "navel",
+      "painting": "Michelangelo/Creation_of_Adam",
+      "x": 0.132,
+      "y": 0.69,
+      "r": 0.034,
+      "habit": "odd",
+      "title": "Adam’s navel",
+      "looks": "A navel in warm light and brown shadow, with fine cracks running across the skin.",
+      "clue": "If you follow the story, he shouldn’t have one of these.",
+      "nudge": "Two fingers are about to touch.",
+      "where": "Try Adam. The middle of Adam.",
+      "found": "In the story, Adam was made from dust. So what’s a belly button doing here? The English doctor Thomas Browne devoted a whole chapter to the problem of showing Adam and Eve with navels.",
+      "then": "Follow one of the cracks. That’s the ceiling, not the picture.",
+      "suspects": [
+        "Botticelli/Birth_of_Venus",
+        "Cuyp/Landscape_with_Herdsmen",
+        "Klimt/curled_up_girl_on_bed_1974.83.1",
+        "Homer/Breezing_Up",
+        "Leutze/Washington_Crossing_the_Delaware"
+      ]
+    },
+    {
+      "id": "hill-scribble",
+      "painting": "Monet/Stacks_of_Wheat_End_of_Summer",
+      "x": 0.5,
+      "y": 0.355,
+      "r": 0.05,
+      "habit": "hand",
+      "title": "A scribble on the hillside",
+      "looks": "Loops of pink, lilac and pale blue paint on a green hillside, above rounded dark trees.",
+      "clue": "It could be a road, or a stream, or only paint. The painter never says.",
+      "nudge": "Two big shapes stand in front of this hill.",
+      "where": "Look past the stacks, at the hill on the horizon.",
+      "found": "Up close it’s a few loops of pink and blue. From across the room it turns into a distant slope with the sun on it. Monet trusted you to stand back.",
+      "then": "Step back until the scribble becomes a field. How many steps did it take?",
+      "suspects": [
+        "Munch/Linde_Frieze",
+        "Morisot/The_Harbor_at_Lorient",
+        "Monet/Cliffs_at_Pourville",
+        "Cropsey/Autumn_On_the_Hudson_River",
+        "Church/Heart_of_the_Andes"
+      ]
+    },
+    {
+      "id": "dark-animal",
+      "painting": "Post/A_Brazilian_Landscape",
+      "x": 0.848,
+      "y": 0.938,
+      "r": 0.038,
+      "habit": "edges",
+      "title": "The animal in the dark",
+      "looks": "In near darkness, the pale outline of a long, low animal with four legs and a tail.",
+      "clue": "Something is alive in here. This loupe has a lamp in it.",
+      "nudge": "Most of this picture is a wide, quiet sky.",
+      "where": "Try the darkest corner, at the bottom right.",
+      "found": "There’s a lizard at the very bottom edge, so dark that you can own this picture for years and not meet it. Post filled the shade with plants and creatures his neighbors in Haarlem had never seen.",
+      "then": "Look again without the lamp. Can you still see it?",
+      "suspects": [
+        "Bierstadt/Among_the_Sierra_Nevada",
+        "Hopper/Nighthawks",
+        "Church/Heart_of_the_Andes",
+        "Leutze/Washington_Crossing_the_Delaware",
+        "Cropsey/Autumn_On_the_Hudson_River"
+      ],
+      "lamp": true
+    }
+  ]
+}

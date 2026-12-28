@@ -33,13 +33,20 @@ jobs:
           node-version: '22'
       - name: Validate GitHub Actions workflows
         run: go run github.com/rhysd/actionlint/cmd/actionlint@v1.7.12 -color
-      - name: Interactive diagram regression tests
-        run: node --test Tools/Anatomy/model.test.mjs
+      - name: Interactive diagram, color atlas and game regression tests
+        run: node --test Tools/Anatomy/model.test.mjs Tools/Atlas/atlas.test.mjs Tools/Atlas/match.test.mjs Tools/Atlas/print.test.mjs Tools/Where/where.test.mjs Tools/Canvas/canvas.test.mjs
       - name: Validate website links and app assets
         run: python3 Tools/Release/validate.py
       - name: Check JavaScript syntax
         run: |
           node --check docs/theme.js
+          node --check docs/atlas.js
+          node --check docs/atlas-model.js
+          node --check docs/atlas-match.js
+          node --check docs/atlas-sheet.js
+          node --check docs/atlas-yours.js
+          node --check docs/where.js
+          node --check docs/where-model.js
           node --check Tools/Anatomy/live.js
       - name: Check whitespace
         run: git diff --check HEAD^ HEAD
@@ -74,6 +81,8 @@ jobs:
             -only-testing:'Gallery GlowTests' \
             -only-testing:'Gallery GlowUITests/PurchaseUITests' \
             -only-testing:'Gallery GlowUITests/LivingArtUITests' \
+            -only-testing:'Gallery GlowUITests/WhereIsThisUITests' \
+            -only-testing:'Gallery GlowUITests/BlankCanvasUITests' \
             -only-testing:'Gallery GlowUITests/AppearanceUITests' \
             -test-timeouts-enabled YES -maximum-test-execution-time-allowance 180 \
             -resultBundlePath artifacts/tests.xcresult \

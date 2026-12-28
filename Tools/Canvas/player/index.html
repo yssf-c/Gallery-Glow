@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Blank Canvas · Gallery Glow</title>
+<link rel="stylesheet" href="player.css">
+<main>
+  <div class="wall"><canvas id="canvas" role="img" aria-label="The painting in progress"></canvas></div>
+  <p id="error" role="alert" hidden></p>
+  <div class="now">
+    <h1 id="title">Blank Canvas</h1>
+    <p id="activity" aria-live="off"></p>
+  </div>
+  <div class="track">
+    <input id="scrub" type="range" min="0" max="1" step="0.0001" value="0" aria-label="Moment in the painting">
+    <div id="marks" aria-hidden="true"></div>
+  </div>
+  <form onsubmit="return false">
+    <button id="play" type="button">Pause</button>
+    <label>Painting <select id="work"></select></label>
+    <label>Painted in <select id="length">
+      <option value="30">30 seconds</option><option value="90" selected>90 seconds</option><option value="600">10 minutes</option>
+      <option value="3600">An hour</option><option value="14400">An evening, 4 hours</option><option value="43200">All day, 12 hours</option>
+    </select></label>
+    <label>Size <select id="size"><option value="1280">720p</option><option value="1920" selected>1080p</option><option value="3840">4K</option></select></label>
+    <button id="compare" type="button" aria-pressed="false">Show the artwork</button>
+    <output id="stats"></output>
+  </form>
+  <p class="note">The order of the strokes is imagined. It is not a record of how the artist worked.</p>
+</main>
+<script type="module" src="player.mjs"></script>
+</html>

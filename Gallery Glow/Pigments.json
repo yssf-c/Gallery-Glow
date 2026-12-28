@@ -1,0 +1,191 @@
+{
+  "Klimt/curled_up_girl_on_bed_1974.83.1": {
+    "colors": [
+      "#a18f80",
+      "#bcaa94",
+      "#d5c2aa",
+      "#f2dcc4"
+    ],
+    "luminance": 0.7153
+  },
+  "Munch/Linde_Frieze": {
+    "colors": [
+      "#604946",
+      "#b9804b",
+      "#8598ba",
+      "#cfd5de"
+    ],
+    "luminance": 0.2597
+  },
+  "Michelangelo/Creation_of_Adam": {
+    "colors": [
+      "#452211",
+      "#8b6f3d",
+      "#758590",
+      "#dbd2bc"
+    ],
+    "luminance": 0.3693
+  },
+  "Hopper/Nighthawks": {
+    "colors": [
+      "#202e2e",
+      "#72321d",
+      "#669173",
+      "#e6e188"
+    ],
+    "luminance": 0.1121
+  },
+  "Botticelli/Birth_of_Venus": {
+    "colors": [
+      "#252419",
+      "#834b30",
+      "#b88b45",
+      "#cbcbb0"
+    ],
+    "luminance": 0.3418
+  },
+  "Monet/Stacks_of_Wheat_End_of_Summer": {
+    "colors": [
+      "#7c625d",
+      "#78818e",
+      "#a08b60",
+      "#b4b1a4"
+    ],
+    "luminance": 0.2652
+  },
+  "Monet/Cliffs_at_Pourville": {
+    "colors": [
+      "#375d30",
+      "#5f7056",
+      "#788950",
+      "#b1bfaa"
+    ],
+    "luminance": 0.3707
+  },
+  "Church/Heart_of_the_Andes": {
+    "colors": [
+      "#2f2107",
+      "#59471d",
+      "#95732a",
+      "#cac9c6"
+    ],
+    "luminance": 0.1948
+  },
+  "Leutze/Washington_Crossing_the_Delaware": {
+    "colors": [
+      "#312a25",
+      "#64655c",
+      "#9e8c66",
+      "#e1d3a8"
+    ],
+    "luminance": 0.1772
+  },
+  "Post/A_Brazilian_Landscape": {
+    "colors": [
+      "#1b1a15",
+      "#323326",
+      "#5b4d34",
+      "#979f94"
+    ],
+    "luminance": 0.1838
+  },
+  "Avercamp/Winter_Landscape_with_Ice_Skaters": {
+    "colors": [
+      "#2a251d",
+      "#3f5a4a",
+      "#9b7c55",
+      "#d1c9ad"
+    ],
+    "luminance": 0.3767
+  },
+  "Hokusai/Fine_Wind_Clear_Weather": {
+    "colors": [
+      "#435361",
+      "#7c929b",
+      "#bd937f",
+      "#d1ccbc"
+    ],
+    "luminance": 0.359
+  },
+  "Bierstadt/Among_the_Sierra_Nevada": {
+    "colors": [
+      "#232421",
+      "#636464",
+      "#968b72",
+      "#e1d3aa"
+    ],
+    "luminance": 0.1716
+  },
+  "Morisot/The_Harbor_at_Lorient": {
+    "colors": [
+      "#655843",
+      "#a18346",
+      "#938e81",
+      "#b1bcaf"
+    ],
+    "luminance": 0.3589
+  },
+  "Hiroshige/Eight_Views_of_Kanazawa_at_Night": {
+    "colors": [
+      "#292b26",
+      "#456b74",
+      "#869a91",
+      "#c7b99f"
+    ],
+    "luminance": 0.2612
+  },
+  "Homer/Breezing_Up": {
+    "colors": [
+      "#2f3c30",
+      "#5c2e1f",
+      "#6d6959",
+      "#c5a27e"
+    ],
+    "luminance": 0.1332
+  },
+  "Constable/Wivenhoe_Park": {
+    "colors": [
+      "#35321f",
+      "#756738",
+      "#8b8881",
+      "#baae9f"
+    ],
+    "luminance": 0.139
+  },
+  "Cropsey/Autumn_On_the_Hudson_River": {
+    "colors": [
+      "#342111",
+      "#6f522c",
+      "#ad8e47",
+      "#e8d7ae"
+    ],
+    "luminance": 0.2013
+  },
+  "Boudin/The_Beach_at_Villerville": {
+    "colors": [
+      "#211613",
+      "#7c5e43",
+      "#9b9285",
+      "#e5cc93"
+    ],
+    "luminance": 0.2556
+  },
+  "Cuyp/Landscape_with_Herdsmen": {
+    "colors": [
+      "#281e1b",
+      "#765733",
+      "#b38e5d",
+      "#a9b2b2"
+    ],
+    "luminance": 0.2941
+  },
+  "Lane/Becalmed_off_Halfway_Rock": {
+    "colors": [
+      "#5d4430",
+      "#886849",
+      "#ae9477",
+      "#ead9cb"
+    ],
+    "luminance": 0.5341
+  }
+}
