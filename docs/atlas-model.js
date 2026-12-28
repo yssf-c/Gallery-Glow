@@ -112,11 +112,35 @@ export function distanceMap(labs, target) {
 // Thin pencil lines never reach their full color in a small image, so the edge
 // moves out until at least 2% of the painting stays visible.
 export function edgeOf(map) {
-  // Transparent parts of a cutout are not paint. Typed arrays put NaNs last.
-  const ranked = Float32Array.from(map).sort();
-  let count = ranked.length;
-  while (count && !Number.isFinite(ranked[count - 1])) count--;
-  return count ? Math.max(OUTER, ranked[Math.floor(count / 50)]) : OUTER;
+  // Distances are nonnegative Float32 values. Their unsigned bit patterns
+  // sort in numeric order. Select just the 2nd percentile, 11 bits at a
+  // time, without copying or rearranging the map needed for every frame.
+  const bits = new Uint32Array(map.buffer, map.byteOffset, map.length);
+  const bins = new Uint32Array(2048);
+  let count = 0, inside = 0;
+  for (let i = 0; i < map.length; i++) {
+    if (!Number.isFinite(map[i])) continue; // transparent cutout
+    count++;
+    if (map[i] <= OUTER) inside++;
+    else bins[bits[i] >>> 22]++;
+  }
+  let rank = Math.floor(count / 50) - inside;
+  if (!count || rank < 0) return OUTER;
+  function select() {
+    let i = 0;
+    while (rank >= bins[i]) rank -= bins[i++];
+    return i;
+  }
+  let prefix = select();
+  for (const shift of [11, 0]) {
+    bins.fill(0);
+    for (let i = 0; i < bits.length; i++) {
+      const word = bits[i];
+      if ((word >>> (shift + 11)) === prefix && map[i] > OUTER) bins[(word >>> shift) & 2047]++;
+    }
+    prefix = (prefix << 11) | select();
+  }
+  return new Float32Array(Uint32Array.of(prefix).buffer)[0];
 }
 // 0 leaves the painting alone, 1 covers a pixel. `edge` closes in from the
 // furthest pixel to `edgeOf(map)` while the painting drains.

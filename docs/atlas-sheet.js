@@ -40,17 +40,22 @@ export function sheetOver({ width, height, labs }, { lab, hex }) {
   const map = distanceMap(labs, lab);
   // Pale colors read against ink and dark colors against paper, like a print.
   const [r, g, b] = hexToRgb(inkOn(hex) === '#000000' ? '#131311' : inkOn(hex));
-  for (let i = 0; i < sheet.data.length; i += 4) sheet.data.set([r, g, b, 0], i);
+  const data = sheet.data;
+  for (let i = 0; i < data.length; i += 4) {
+    data[i] = r;
+    data[i + 1] = g;
+    data[i + 2] = b;
+  }
   const edge = edgeOf(map);
   let furthest = edge;
-  for (const distance of map) if (distance > furthest) furthest = distance;
+  for (let i = 0; i < map.length; i++) if (map[i] > furthest) furthest = map[i];
   const separation = {
     canvas,
     amount: 0,
     draw(amount) {
       // Close in quickly on the color, then slowly where the shapes appear.
       const reach = edge + (furthest / 0.58 - edge) * (1 - amount) ** 2.2;
-      for (let i = 0, p = 3; i < map.length; i++, p += 4) sheet.data[p] = amount && 255 * cover(map[i], reach);
+      for (let i = 0, p = 3; i < map.length; i++, p += 4) data[p] = amount && 255 * cover(map[i], reach);
       context.putImageData(sheet, 0, 0);
       separation.amount = amount;
     }

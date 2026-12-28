@@ -255,3 +255,18 @@ test('a late HEIF meta box wins over ispe in the compressed image bytes', () => 
   assert.deepEqual(inspect(late.subarray(0, 2**19)), { type:'avif', width:0, height:0, more:true });
   assert.deepEqual(inspect(late), { type:'avif', width:1200, height:900 });
 });
+
+test('distance selection agrees exactly with sorting and preserves every pixel', () => {
+  let seed = 17;
+  const random = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 2 ** 32;
+  for (const size of [0, 1, 49, 50, 51, 100, 3001, 257280]) {
+    for (const make of [() => .4, () => random() * 2, () => .095 + random() / 10000,
+      () => random() < .5 ? NaN : random() + .1, () => random() < .1 ? 0 : .5]) {
+      const map = Float32Array.from({ length: size + 3 }, make).subarray(3);
+      const original = map.slice();
+      const sorted = map.filter(Number.isFinite).sort();
+      assert.equal(edgeOf(map), Math.max(.095, sorted[Math.floor(sorted.length / 50)] ?? 0));
+      assert.deepEqual(map, original);
+    }
+  }
+});
