@@ -10,6 +10,8 @@ nonisolated struct CanvasMaterials: @unchecked Sendable {
     let strokes: any MTLBuffer
     let brush: any MTLTexture
     let artwork: any MTLTexture
+    let strokePipeline: any MTLRenderPipelineState
+    let screenPipeline: any MTLRenderPipelineState
 
     enum Failure: Error { case unavailable }
 
@@ -29,13 +31,41 @@ nonisolated struct CanvasMaterials: @unchecked Sendable {
         film.releaseValues()
         try Task.checkCancellation()
         // The colors stay as they are in the file, like the strokes and the screen.
-        let artwork = try MTKTextureLoader(device: device).newTexture(cgImage: image, options: [
+        let artwork = try await MTKTextureLoader(device: device).newTexture(cgImage: image, options: [
             .SRGB: NSNumber(value: false),
             .generateMipmaps: NSNumber(value: false),
             .textureUsage: NSNumber(value: MTLTextureUsage.shaderRead.rawValue),
         ])
         let brush = try brushTexture(Data(contentsOf: brushURL), device: device, queue: queue)
-        return CanvasMaterials(film: film, strokes: strokes, brush: brush, artwork: artwork)
+        let pipelines = try Self.pipelines(device)
+        return CanvasMaterials(film: film, strokes: strokes, brush: brush, artwork: artwork,
+                               strokePipeline: pipelines.stroke, screenPipeline: pipelines.screen)
+    }
+
+    /// Compiling them can take a while the first time, so it never happens during layout.
+    private static func pipelines(_ device: any MTLDevice) throws -> (stroke: any MTLRenderPipelineState, screen: any MTLRenderPipelineState) {
+        guard let library = device.makeDefaultLibrary(),
+              let strokes = library.makeFunction(name: "canvasStrokeVertex"), let paint = library.makeFunction(name: "canvasStrokeFragment"),
+              let screen = library.makeFunction(name: "canvasScreenVertex"), let light = library.makeFunction(name: "canvasScreenFragment")
+        else { throw Failure.unavailable }
+        let brush = MTLRenderPipelineDescriptor()
+        brush.vertexFunction = strokes
+        brush.fragmentFunction = paint
+        for (index, format) in [MTLPixelFormat.rgba8Unorm, .rg8Unorm].enumerated() {
+            guard let attachment = brush.colorAttachments[index] else { throw Failure.unavailable }
+            attachment.pixelFormat = format
+            // Both canvases use the opacity of the paint.
+            attachment.isBlendingEnabled = true
+            attachment.sourceRGBBlendFactor = .sourceAlpha
+            attachment.destinationRGBBlendFactor = .oneMinusSourceAlpha
+            attachment.sourceAlphaBlendFactor = .zero
+            attachment.destinationAlphaBlendFactor = .one
+        }
+        let show = MTLRenderPipelineDescriptor()
+        show.vertexFunction = screen
+        show.fragmentFunction = light
+        show.colorAttachments[0]?.pixelFormat = .bgra8Unorm
+        return (try device.makeRenderPipelineState(descriptor: brush), try device.makeRenderPipelineState(descriptor: show))
     }
 
     private static func brushTexture(_ data: Data, device: any MTLDevice, queue: any MTLCommandQueue) throws -> any MTLTexture {
@@ -53,13 +83,15 @@ nonisolated struct CanvasMaterials: @unchecked Sendable {
         commands.commit()
         // Another queue draws with it, so be sure it is ready.
         commands.waitUntilCompleted()
+        guard commands.status == .completed else { throw Failure.unavailable }
         return texture
     }
 }
 
 /// Metal calls back on its own thread, so this closure must not belong to the main actor.
-nonisolated private func whenCompleted(_ commands: any MTLCommandBuffer, _ action: @escaping @Sendable () -> Void) {
-    commands.addCompletedHandler { _ in action() }
+/// Says whether the GPU did the work.
+nonisolated private func whenCompleted(_ commands: any MTLCommandBuffer, _ action: @escaping @Sendable (Bool) -> Void) {
+    commands.addCompletedHandler { action($0.status == .completed) }
 }
 
 /// One step toward a goal, landing on it exactly.
@@ -116,42 +148,16 @@ final class CanvasRenderer {
     let width: Int
     let height: Int
     private let queue: any MTLCommandQueue
-    private let strokePipeline: any MTLRenderPipelineState
-    private let screenPipeline: any MTLRenderPipelineState
     private let frame: SIMD4<Float>
 
     var film: StrokeFilm { materials.film }
 
     init?(materials: CanvasMaterials, width: Int, height: Int) {
-        guard let device = Self.device, let queue = device.makeCommandQueue(), let library = device.makeDefaultLibrary(),
-              let strokes = library.makeFunction(name: "canvasStrokeVertex"), let paint = library.makeFunction(name: "canvasStrokeFragment"),
-              let screen = library.makeFunction(name: "canvasScreenVertex"), let light = library.makeFunction(name: "canvasScreenFragment")
-        else { return nil }
-        let brush = MTLRenderPipelineDescriptor()
-        brush.vertexFunction = strokes
-        brush.fragmentFunction = paint
-        for (index, format) in [MTLPixelFormat.rgba8Unorm, .rg8Unorm].enumerated() {
-            guard let attachment = brush.colorAttachments[index] else { return nil }
-            attachment.pixelFormat = format
-            // Both canvases use the opacity of the paint.
-            attachment.isBlendingEnabled = true
-            attachment.sourceRGBBlendFactor = .sourceAlpha
-            attachment.destinationRGBBlendFactor = .oneMinusSourceAlpha
-            attachment.sourceAlphaBlendFactor = .zero
-            attachment.destinationAlphaBlendFactor = .one
-        }
-        let show = MTLRenderPipelineDescriptor()
-        show.vertexFunction = screen
-        show.fragmentFunction = light
-        show.colorAttachments[0]?.pixelFormat = .bgra8Unorm
-        guard let strokePipeline = try? device.makeRenderPipelineState(descriptor: brush),
-              let screenPipeline = try? device.makeRenderPipelineState(descriptor: show) else { return nil }
+        guard let queue = Self.device?.makeCommandQueue() else { return nil }
         self.materials = materials
         self.width = width
         self.height = height
         self.queue = queue
-        self.strokePipeline = strokePipeline
-        self.screenPipeline = screenPipeline
         let part = materials.film.frame
         frame = SIMD4(part.x, part.y, part.width, part.height)
     }
@@ -162,19 +168,23 @@ final class CanvasRenderer {
         Self.device.flatMap { Layer(device: $0, width: width, height: height) }
     }
 
-    func makeCommands() -> (any MTLCommandBuffer)? { queue.makeCommandBuffer() }
+    func makeCommands() throws -> any MTLCommandBuffer {
+        guard let commands = queue.makeCommandBuffer() else { throw CanvasMaterials.Failure.unavailable }
+        return commands
+    }
 
     /// Adds strokes until the layer reaches `goal`, or until about `screens` of paint.
     /// Returns whether it got there. Going back starts again from a primed canvas.
+    /// Throws rather than count paint that was never put down.
     @discardableResult
-    func paint(_ layer: Layer, to goal: CanvasPosition, upTo screens: Float, in commands: any MTLCommandBuffer) -> Bool {
+    func paint(_ layer: Layer, to goal: CanvasPosition, upTo screens: Float, in commands: any MTLCommandBuffer) throws -> Bool {
         let isFresh = layer.position.map { goal < $0 } ?? true
         let from = isFresh ? .bare : layer.position ?? .bare
         let work = film.draws(from: from, to: goal, upTo: screens)
         guard isFresh || !work.draws.isEmpty else { return true }
         let pass = MTLRenderPassDescriptor()
         for (index, texture) in [layer.paint, layer.body].enumerated() {
-            guard let attachment = pass.colorAttachments[index] else { return true }
+            guard let attachment = pass.colorAttachments[index] else { throw CanvasMaterials.Failure.unavailable }
             attachment.texture = texture
             attachment.loadAction = isFresh ? .clear : .load
             attachment.storeAction = .store
@@ -182,8 +192,8 @@ final class CanvasRenderer {
         // Primed linen.
         pass.colorAttachments[0]?.clearColor = MTLClearColor(red: 0.905, green: 0.880, blue: 0.825, alpha: 1)
         pass.colorAttachments[1]?.clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 1)
-        guard let encoder = commands.makeRenderCommandEncoder(descriptor: pass) else { return true }
-        encoder.setRenderPipelineState(strokePipeline)
+        guard let encoder = commands.makeRenderCommandEncoder(descriptor: pass) else { throw CanvasMaterials.Failure.unavailable }
+        encoder.setRenderPipelineState(materials.strokePipeline)
         encoder.setFragmentTexture(materials.brush, index: 0)
         encoder.setFragmentTexture(materials.artwork, index: 1)
         for draw in work.draws {
@@ -198,22 +208,22 @@ final class CanvasRenderer {
         return work.reached == goal
     }
 
-    func copy(_ source: Layer, to target: Layer, in commands: any MTLCommandBuffer) {
-        guard let blit = commands.makeBlitCommandEncoder() else { return }
+    func copy(_ source: Layer, to target: Layer, in commands: any MTLCommandBuffer) throws {
+        guard let blit = commands.makeBlitCommandEncoder() else { throw CanvasMaterials.Failure.unavailable }
         blit.copy(from: source.paint, to: target.paint)
         blit.copy(from: source.body, to: target.body)
         blit.endEncoding()
         target.position = source.position
     }
 
-    func show(_ layer: Layer, fadingTo next: Layer? = nil, by fade: Float = 0, settle: Float, on texture: any MTLTexture, in commands: any MTLCommandBuffer) {
+    func show(_ layer: Layer, fadingTo next: Layer? = nil, by fade: Float = 0, settle: Float, on texture: any MTLTexture, in commands: any MTLCommandBuffer) throws {
         let pass = MTLRenderPassDescriptor()
         pass.colorAttachments[0]?.texture = texture
         pass.colorAttachments[0]?.loadAction = .dontCare
         pass.colorAttachments[0]?.storeAction = .store
-        guard let encoder = commands.makeRenderCommandEncoder(descriptor: pass) else { return }
+        guard let encoder = commands.makeRenderCommandEncoder(descriptor: pass) else { throw CanvasMaterials.Failure.unavailable }
         let other = next ?? layer
-        encoder.setRenderPipelineState(screenPipeline)
+        encoder.setRenderPipelineState(materials.screenPipeline)
         for (index, texture) in [layer.paint, layer.body, materials.brush, materials.artwork, other.paint, other.body].enumerated() {
             encoder.setFragmentTexture(texture, index: index)
         }
@@ -232,16 +242,24 @@ nonisolated struct CanvasScene: Equatable {
     var peek: Double?
     var isActive: Bool
     var reduceMotion: Bool
+    /// Changes when someone sets the clock, so a sleeping canvas looks at the time again.
+    var clockRevision = 0
 }
+
+/// What has really reached the screen, once the GPU says so.
+nonisolated enum CanvasShowing: Equatable { case painting, finished }
 
 struct CanvasSurface: UIViewRepresentable {
     let materials: CanvasMaterials
     let scene: CanvasScene
-    /// The renderer could not be built on this device.
+    /// The first picture is up, or a finished one is, or no longer is.
+    var onShow: (CanvasShowing) -> Void = { _ in }
+    /// The GPU could not do it.
     var onFailure: () -> Void = {}
 
     func makeUIView(context: Context) -> CanvasSurfaceView {
         let view = CanvasSurfaceView(materials: materials)
+        view.onShow = onShow
         view.onFailure = onFailure
         return view
     }
@@ -256,6 +274,7 @@ struct CanvasSurface: UIViewRepresentable {
 final class CanvasSurfaceView: UIView {
     override class var layerClass: AnyClass { CAMetalLayer.self }
 
+    var onShow: (CanvasShowing) -> Void = { _ in }
     var onFailure: () -> Void = {}
     var scene: CanvasScene? {
         didSet {
@@ -286,6 +305,7 @@ final class CanvasSurfaceView: UIView {
     private var alarm: Task<Void, Never>?
     private var framesInFlight = 0
     private var needsShow = true
+    private var showing: CanvasShowing?
 
     init(materials: CanvasMaterials) {
         self.materials = materials
@@ -299,7 +319,10 @@ final class CanvasSurfaceView: UIView {
         metal.pixelFormat = .bgra8Unorm
         metal.colorspace = CGColorSpace(name: CGColorSpace.sRGB)
         metal.framebufferOnly = true
-        metal.maximumDrawableCount = 2
+        // One on screen and two on the way, so asking for the next never makes the main
+        // thread wait. They are the size of the screen: 25 MB on an Apple TV HD, where the
+        // whole canvas takes about 75 MB, and 100 MB at 4K, where there is far more memory.
+        metal.maximumDrawableCount = 3
         metal.allowsNextDrawableTimeout = true
     }
 
@@ -324,14 +347,17 @@ final class CanvasSurfaceView: UIView {
         // The strokes cover a 16:9 picture, like the screen.
         let scale = min(window.screen.nativeScale, 3840 / bounds.width)
         let size = CGSize(width: (bounds.width * scale).rounded(), height: (bounds.height * scale).rounded())
-        guard renderer == nil || metal.drawableSize != size else { wake(); return }
+        // The layer may have taken the new size before this runs, so ask the renderer too.
+        let (width, height) = (Int(size.width), Int(size.height))
+        guard renderer?.width != width || renderer?.height != height || metal.drawableSize != size else { wake(); return }
         contentScaleFactor = scale
         metal.drawableSize = size
-        renderer = CanvasRenderer(materials: materials, width: Int(size.width), height: Int(size.height))
+        renderer = CanvasRenderer(materials: materials, width: width, height: height)
         front = renderer?.makeLayer()
         back = nil
         blend = nil
         isPresentKept = false
+        isRewinding = false
         returnBegan = nil
         guard front != nil else { return fail() }
         wake()
@@ -376,8 +402,9 @@ final class CanvasSurfaceView: UIView {
         alarm?.cancel()
         guard seconds.isFinite else { return }
         alarm = Task { [weak self] in
-            // Wake a little early, then let the display set the pace.
-            do { try await Task.sleep(for: .seconds(min(seconds - 0.03, 3600))) } catch { return }
+            // Wake a little early, then let the display set the pace. A minute at most,
+            // because the wait doesn't notice when someone sets the clock.
+            do { try await Task.sleep(for: .seconds(min(seconds - 0.03, 60))) } catch { return }
             guard let self else { return }
             // This gap was only a pause between strokes. There is nothing to catch up on.
             shown = scene.map { $0.peek ?? $0.session.progress(at: Date()) }
@@ -390,32 +417,36 @@ final class CanvasSurfaceView: UIView {
     @objc private func tick() {
         // Never queue work faster than the GPU finishes it.
         guard let scene, scene.isActive, let renderer, let front, framesInFlight < 2 else { return }
-        if scene.reduceMotion { fade(scene, renderer, front) } else { work(scene, renderer, front) }
+        do {
+            if scene.reduceMotion { try fade(scene, renderer, front) } else { try work(scene, renderer, front) }
+        } catch {
+            fail()
+        }
     }
 
     /// Strokes appear one by one.
-    private func work(_ scene: CanvasScene, _ renderer: CanvasRenderer, _ front: CanvasRenderer.Layer) {
-        guard let commands = renderer.makeCommands() else { return }
+    private func work(_ scene: CanvasScene, _ renderer: CanvasRenderer, _ front: CanvasRenderer.Layer) throws {
+        let commands = try renderer.makeCommands()
         let film = renderer.film, now = Date(), length = scene.session.duration
         let present = scene.session.progress(at: now)
 
         // Keep the present aside before looking ahead, and put it back afterwards.
         if scene.peek != nil, !isPresentKept, shown != nil {
             if back == nil { back = renderer.makeLayer() }
-            if let back { renderer.copy(front, to: back, in: commands); isPresentKept = true }
+            if let back { try renderer.copy(front, to: back, in: commands); isPresentKept = true }
         } else if scene.peek == nil, isPresentKept, let back {
             // The painting went on meanwhile. Catch up out of sight, then fade to it.
             let position = film.position(at: present, lasting: length).keeping(back.position)
-            guard renderer.paint(back, to: position, upTo: 3, in: commands) else {
-                return finish(commands, showing: false) { _ in }
+            guard try renderer.paint(back, to: position, upTo: 3, in: commands) else {
+                return try finish(commands, showing: false) { _ in }
             }
             let clock = CACurrentMediaTime(), began = returnBegan ?? clock
             returnBegan = began
             let share = min(1, (clock - began) / 0.6)
             if share < 1 {
                 let (from, to) = (film.settling(at: shown ?? present), film.settling(at: present))
-                finish(commands, showing: true) { texture in
-                    renderer.show(front, fadingTo: back, by: Float(share), settle: from + (to - from) * Float(share), on: texture, in: commands)
+                try finish(commands, showing: true) { texture in
+                    try renderer.show(front, fadingTo: back, by: Float(share), settle: from + (to - from) * Float(share), on: texture, in: commands)
                 }
                 return
             }
@@ -423,7 +454,7 @@ final class CanvasSurfaceView: UIView {
             self.front = back
             self.back = nil
             isPresentKept = false
-            finish(commands, showing: false) { _ in }
+            try finish(commands, showing: false) { _ in }
             shown = present
             journey = nil
             needsShow = true
@@ -437,17 +468,17 @@ final class CanvasSurfaceView: UIView {
         let position = film.position(at: progress, lasting: length).keeping(front.position)
         // Coming back from further ahead: start from the present, not from nothing.
         if isPresentKept, let back, let kept = back.position, let here = front.position, position < here, kept <= position {
-            renderer.copy(back, to: front, in: commands)
+            try renderer.copy(back, to: front, in: commands)
             isRewinding = true
         }
         let before = front.position
-        let isThere = renderer.paint(front, to: position, upTo: 3, in: commands)
+        let isThere = try renderer.paint(front, to: position, upTo: 3, in: commands)
         if isThere { isRewinding = false }
         let settle = film.settling(at: progress)
         // Looking back a step appears at once, without the strokes in between.
         let hasNews = !isRewinding && (needsShow || front.position != before || settle != shownSettle)
-        finish(commands, showing: hasNews) { texture in
-            renderer.show(front, settle: settle, on: texture, in: commands)
+        try finish(commands, showing: hasNews) { texture in
+            try renderer.show(front, settle: settle, on: texture, in: commands)
             shownSettle = settle
         }
         guard isThere, journey == nil, !needsShow else { return }
@@ -482,10 +513,10 @@ final class CanvasSurfaceView: UIView {
 
     /// Reduce Motion: whole passages fade in, and nothing moves. A jump, such as looking
     /// ahead, is a slow fade too: one canvas is always hidden before it is painted on.
-    private func fade(_ scene: CanvasScene, _ renderer: CanvasRenderer, _ front: CanvasRenderer.Layer) {
-        guard let commands = renderer.makeCommands() else { return }
+    private func fade(_ scene: CanvasScene, _ renderer: CanvasRenderer, _ front: CanvasRenderer.Layer) throws {
+        let commands = try renderer.makeCommands()
         if back == nil { back = renderer.makeLayer() }
-        guard let back else { return fail() }
+        guard let back else { throw CanvasMaterials.Failure.unavailable }
         let film = renderer.film, length = scene.session.duration, clock = CACurrentMediaTime()
         let progress = scene.peek ?? scene.session.progress(at: Date())
         let passage = film.passage(at: progress)
@@ -494,11 +525,11 @@ final class CanvasSurfaceView: UIView {
 
         guard let blend else {
             // Nothing is on screen yet, so both can be painted straight away.
-            if renderer.paint(front, to: first, upTo: 3, in: commands), renderer.paint(back, to: last, upTo: 3, in: commands) {
+            if try renderer.paint(front, to: first, upTo: 3, in: commands), try renderer.paint(back, to: last, upTo: 3, in: commands) {
                 self.blend = (0, clock)
                 shownSettle = film.settling(at: progress)
             }
-            return finish(commands, showing: false) { _ in }
+            return try finish(commands, showing: false) { _ in }
         }
 
         // Where the fade is going: into this passage, or out of an older one.
@@ -517,12 +548,12 @@ final class CanvasSurfaceView: UIView {
                 // The canvas that faded in is the one to go on from.
                 swap(&self.front, &self.back)
                 self.blend = (0, clock)
-                return finish(commands, showing: false) { _ in }
+                return try finish(commands, showing: false) { _ in }
             }
             // The back is hidden now. It becomes the start of this passage, or its end.
-            renderer.paint(back, to: front.position == first ? last : first, upTo: 3, in: commands)
+            try renderer.paint(back, to: front.position == first ? last : first, upTo: 3, in: commands)
             self.blend = (0, clock)
-            return finish(commands, showing: false) { _ in }
+            return try finish(commands, showing: false) { _ in }
         }
 
         // No fade is ever faster than a second and a half, whatever was asked for.
@@ -532,28 +563,46 @@ final class CanvasSurfaceView: UIView {
         let settle = approach(settleGoal, from: shownSettle, by: Float(most))
         self.blend = (share, clock)
         shownSettle = settle
-        finish(commands, showing: true) { texture in
-            renderer.show(front, fadingTo: back, by: Float(share), settle: settle, on: texture, in: commands)
+        try finish(commands, showing: true) { texture in
+            try renderer.show(front, fadingTo: back, by: Float(share), settle: settle, on: texture, in: commands)
         }
         guard isHere, share == goal, settle == settleGoal, !needsShow else { return }
         let isStill = scene.peek != nil || scene.session.isPaused || progress >= 1
         sleep(for: isStill ? .infinity : max(0.13, min(1, (passage.upperBound - passage.lowerBound) * length / 200)))
     }
 
-    private func finish(_ commands: any MTLCommandBuffer, showing: Bool, _ encode: (any MTLTexture) -> Void) {
+    private func finish(_ commands: any MTLCommandBuffer, showing: Bool, _ encode: (any MTLTexture) throws -> Void) throws {
+        var shown: CanvasShowing?
         if showing {
             if let drawable = (layer as? CAMetalLayer)?.nextDrawable() {
-                encode(drawable.texture)
+                try encode(drawable.texture)
                 commands.present(drawable)
                 needsShow = false
+                shown = shownSettle >= 1 ? .finished : .painting
             } else {
                 needsShow = true
             }
         }
         framesInFlight += 1
-        whenCompleted(commands) { [weak self] in
-            Task { @MainActor [weak self] in self?.framesInFlight -= 1 }
+        whenCompleted(commands) { [weak self, shown] isDone in
+            Task { @MainActor [weak self] in self?.completed(shown, isDone) }
         }
         commands.commit()
+    }
+
+    private func completed(_ shown: CanvasShowing?, _ isDone: Bool) {
+        framesInFlight -= 1
+        guard window != nil else { return }
+        guard isDone else {
+            // An app that just left the screen may not use the GPU. The canvas has lost
+            // some paint, so start it again on return. On screen it is a real failure.
+            if scene?.isActive == true { return fail() }
+            renderer = nil
+            setNeedsLayout()
+            return
+        }
+        guard let shown, shown != showing else { return }
+        showing = shown
+        onShow(shown)
     }
 }

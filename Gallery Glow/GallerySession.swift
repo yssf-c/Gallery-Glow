@@ -22,14 +22,34 @@ final class GallerySession {
             case .canvas(let painting): "canvas/\(painting?.id ?? "")"
             }
         }
+
+        var isCanvas: Bool { if case .canvas = self { true } else { false } }
     }
 
     var timer = ViewingTimer()
     var selection: Selection? {
         didSet {
+            if oldValue?.id != selection?.id { canvasUse = .choosing }
             if selection == nil { timer.end() }
-            else { timer.begin() }
+            // Choosing a painting for the canvas is still browsing.
+            else if selection?.isCanvas != true { timer.begin() }
         }
+    }
+
+    /// What a canvas is doing while it is presented.
+    enum CanvasUse { case choosing, painting, paused }
+    private(set) var canvasUse = CanvasUse.choosing
+
+    func canvasIs(_ use: CanvasUse) {
+        guard selection?.isCanvas == true else { return }
+        canvasUse = use
+        if use != .choosing { timer.begin() }
+    }
+
+    /// Art on screen holds off the system screensaver. The canvas does so only while it
+    /// is painting or finished, not while someone chooses or after they pause it.
+    var keepsAwake: Bool {
+        selection?.isCanvas == true ? canvasUse == .painting : selection != nil
     }
 
     func waitForViewingTimer(_ run: ViewingTimer.Run?) async {
@@ -63,11 +83,17 @@ final class GallerySession {
         case .painting(let painting): painting.id == freePainting.id
         // Today's detail shows one painting full screen, the one that is free.
         case .casebook(let casebook): casebook.onlyPainting == freePainting.id
-        // A painting begun while it was free may be finished after midnight.
+        // Whatever is on the easel may be finished, after midnight and after a refund.
         case .canvas(let painting):
             painting != nil && (painting?.id == freePainting.id || painting?.id == CanvasEasel.shared.session?.paintingID)
         case .exhibition, .gradient: false
         }
+    }
+
+    /// Whether this painting may begin on a new canvas now. What is on the easel already
+    /// may be finished, but that doesn't make it free to start again.
+    func canBegin(_ painting: Painting) -> Bool {
+        purchases.isUnlocked || painting.id == freePainting.id
     }
 
     private func canAccess(_ selection: Selection) -> Bool {

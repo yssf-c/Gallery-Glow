@@ -48,14 +48,21 @@ struct BlankCanvasSection: View {
                 GallerySectionHeading(number: "↳", title: "Blank Canvas",
                                       detail: "A painting that paints itself · Stroke by stroke", horizontalPadding: 0)
                 HStack(spacing: 36) {
-                    if let running = CanvasEasel.shared.session, let painting = PaintingData.shared.painting(named: running.paintingID) {
-                        easelCard(painting, running)
-                    } else if films.contains(paintingOfTheDay) {
-                        card(.canvas(paintingOfTheDay), preview: paintingOfTheDay, tag: "Free today", title: paintingOfTheDay.title,
+                    let running = CanvasEasel.shared.session
+                    let work = running.flatMap { PaintingData.shared.painting(named: $0.paintingID) }
+                    let isTodayFree = films.contains(paintingOfTheDay) && work != paintingOfTheDay
+                    if let running, let work { easelCard(work, running) }
+                    // Without the pass, today’s painting is the only one to begin, so an
+                    // older one on the easel must not hide it.
+                    let isLocked = !session.purchases.isUnlocked && session.purchases.entitlement != .checking
+                    if isTodayFree, work == nil || isLocked {
+                        card(.canvas(paintingOfTheDay), preview: paintingOfTheDay, id: "canvas-today", tag: "Free today", title: paintingOfTheDay.title,
                              text: "Start with a bare canvas and watch today’s painting appear.")
                     }
-                    card(.canvas(nil), preview: first, tag: "\(films.count) paintings", title: "Begin a new canvas",
-                         text: "Turn it on early in the evening. By the end, the painting is finished.")
+                    if work == nil || !isTodayFree || !isLocked {
+                        card(.canvas(nil), preview: first, id: "canvas-new", tag: "\(films.count) paintings", title: "Begin a new canvas",
+                             text: "Turn it on early in the evening. By the end, the painting is finished.")
+                    }
                 }
             }
             .padding(.horizontal, 64)
@@ -65,7 +72,7 @@ struct BlankCanvasSection: View {
     private func easelCard(_ painting: Painting, _ running: CanvasSession) -> some View {
         TimelineView(.periodic(from: .now, by: 30)) { context in
             let progress = running.progress(at: context.date)
-            card(.canvas(painting), preview: painting,
+            card(.canvas(painting), preview: painting, id: "canvas-current",
                  tag: progress >= 1 ? "Finished" : running.isPaused ? "Paused" : "On the easel",
                  title: painting.title,
                  text: progress >= 1 ? "The paint is dry. Come and see it."
@@ -74,7 +81,7 @@ struct BlankCanvasSection: View {
         }
     }
 
-    private func card(_ selection: GallerySession.Selection, preview: Painting, tag: String, title: String, text: String) -> some View {
+    private func card(_ selection: GallerySession.Selection, preview: Painting, id: String, tag: String, title: String, text: String) -> some View {
         Button { session.present(selection) } label: {
             HStack(spacing: 32) {
                 CanvasPreview(painting: preview)
@@ -94,7 +101,7 @@ struct BlankCanvasSection: View {
             .foregroundStyle(GalleryTheme.ink)
         }
         .buttonStyle(GalleryButtonStyle(card: true))
-        .accessibilityIdentifier(selection == .canvas(nil) ? "canvas-new" : "canvas-current")
+        .accessibilityIdentifier(id)
         .accessibilityLabel("Blank Canvas. \(tag). \(title). \(text)")
         .accessibilityHint(selection == .canvas(nil) ? "Choose a painting" : "Open the canvas")
     }
@@ -128,6 +135,8 @@ struct BlankCanvasView: View {
     /// Nil offers all of them.
     let painting: Painting?
     @State private var isOnEasel: Bool
+    /// The painting on the easel, when it is about to begin again. It stays there until then.
+    @State private var again: Painting?
 
     init(painting: Painting?) {
         self.painting = painting
@@ -136,10 +145,14 @@ struct BlankCanvasView: View {
 
     var body: some View {
         if isOnEasel, let running = CanvasEasel.shared.session, let work = PaintingData.shared.painting(named: running.paintingID) {
-            CanvasView(painting: work, session: running) { isOnEasel = false }
+            CanvasView(painting: work, session: running) { painting in
+                again = painting
+                isOnEasel = false
+            }
         } else {
-            CanvasChooser(only: painting) { work, finish in
+            CanvasChooser(only: again ?? painting, startsAgain: again != nil) { work, finish in
                 CanvasEasel.shared.put(CanvasSession(paintingID: work.id, start: Date(), finish: finish))
+                again = nil
                 isOnEasel = true
             }
         }
@@ -148,28 +161,40 @@ struct BlankCanvasView: View {
 
 private struct CanvasChooser: View {
     let only: Painting?
+    /// Someone already asked for the painting on the easel to begin again.
+    let startsAgain: Bool
     let start: (Painting, Date) -> Void
 
+    @Environment(GallerySession.self) private var gallery
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var textSize
     @FocusState private var focus: Place?
     @State private var chosen: Painting?
     @State private var last: Painting?
     @State private var now = Date()
     @State private var until: Date?
+    /// The length waiting for permission to replace what is on the easel.
+    @State private var asking: CanvasLength?
 
     private enum Place: Hashable { case painting(String), hour, evening, until, day, earlier, later, begin }
 
-    init(only: Painting?, start: @escaping (Painting, Date) -> Void) {
+    init(only: Painting?, startsAgain: Bool, start: @escaping (Painting, Date) -> Void) {
         self.only = only
+        self.startsAgain = startsAgain
         self.start = start
         _chosen = State(initialValue: only)
     }
 
     var body: some View {
-        Group {
-            if let chosen { lengths(for: chosen) } else { paintings }
+        // Everything fits at the usual text size. Larger text scrolls with the focus.
+        ScrollView {
+            Group {
+                if let chosen { lengths(for: chosen) } else { paintings }
+            }
+            .padding(.horizontal, 100)
+            .padding(.vertical, 50)
+            .frame(maxWidth: .infinity, minHeight: 1080)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(GalleryTheme.paper)
         .foregroundStyle(GalleryTheme.ink)
         .ignoresSafeArea()
@@ -191,27 +216,54 @@ private struct CanvasChooser: View {
                 do { try await Task.sleep(for: .seconds(20)) } catch { return }
             }
         }
+        .onAppear { gallery.canvasIs(.choosing) }
+        .confirmationDialog(replacing.title, isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }),
+                            titleVisibility: .visible, presenting: asking) { length in
+            Button("Start “\(chosen?.title ?? "")”", role: .destructive) { begin(length, isAllowed: true) }
+            Button("Keep “\(replacing.old)”", role: .cancel) { }
+        } message: { _ in
+            Text(replacing.message)
+        }
+    }
+
+    /// Only one painting fits on the easel, so another never takes its place unasked.
+    private func begin(_ length: CanvasLength, isAllowed: Bool = false) {
+        guard let chosen else { return }
+        guard isAllowed || startsAgain || CanvasEasel.shared.session == nil else { asking = length; return }
+        start(chosen, length.finish(from: Date()))
+    }
+
+    private var replacing: (title: String, old: String, message: String) {
+        guard let running = CanvasEasel.shared.session else { return ("", "", "") }
+        let old = PaintingData.shared.painting(named: running.paintingID)?.title ?? "the painting"
+        let progress = running.progress(at: now)
+        return (running.paintingID == chosen?.id ? "Start this painting again?" : "Replace the painting on the easel?", old,
+                progress >= 1 ? "“\(old)” is finished and waiting to be seen."
+                    : "“\(old)” is \(Int(progress * 100))% painted. Only one painting fits on the easel.")
     }
 
     private var paintings: some View {
-        VStack(alignment: .leading, spacing: 40) {
-            VStack(alignment: .leading, spacing: 12) {
+        // On a 1080-point screen: 106 for the title, twice 330 for the cards, 26 for the
+        // last line and 104 between them. That leaves 92 above and below.
+        VStack(alignment: .leading, spacing: 34) {
+            VStack(alignment: .leading, spacing: 10) {
                 GalleryEyebrow("Blank Canvas")
                 Text("What shall we paint?").font(GalleryTheme.display(56))
                     .accessibilityAddTraits(.isHeader)
             }
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 36), count: 3), spacing: 36) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 32), count: 4), spacing: 36) {
                 ForEach(StrokeFilm.paintings) { work in
                     Button { chosen = work; focus = .evening } label: {
-                        VStack(alignment: .leading, spacing: 14) {
+                        VStack(alignment: .leading, spacing: 12) {
                             CanvasPreview(painting: work)
-                                .frame(height: 250)
+                                .aspectRatio(16 / 9, contentMode: .fit)
                                 .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-                            Text(work.title).font(GalleryTheme.display(27)).lineLimit(1).minimumScaleFactor(0.7)
+                            Text(work.title).font(GalleryTheme.display(27))
+                                .lineLimit(textSize.isAccessibilitySize ? 2 : 1).minimumScaleFactor(0.7)
                             Text("\(work.artistName) · \(String(work.year))").font(.system(size: 22))
                                 .foregroundStyle(GalleryTheme.secondary).lineLimit(1)
                         }
-                        .padding(18)
+                        .padding(16)
                     }
                     .buttonStyle(GalleryButtonStyle(card: true))
                     .focused($focus, equals: .painting(work.id))
@@ -221,7 +273,6 @@ private struct CanvasChooser: View {
             }
             Text(canvasPromise).font(.system(size: 22)).foregroundStyle(GalleryTheme.secondary)
         }
-        .padding(.horizontal, 100)
         .defaultFocus($focus, (last ?? StrokeFilm.paintings.first).map { .painting($0.id) })
     }
 
@@ -242,14 +293,16 @@ private struct CanvasChooser: View {
                     .accessibilityAddTraits(.isHeader)
                     .padding(.bottom, 12)
                 if let until {
+                    // The clock goes on while someone thinks about it.
+                    let finish = clockTime(CanvasLength.until(until).finish(from: now))
                     HStack(spacing: 24) {
                         step("Earlier", "minus", .earlier, -1)
-                        Text(clockTime(until)).font(GalleryTheme.display(54)).monospacedDigit()
+                        Text(finish).font(GalleryTheme.display(54)).monospacedDigit()
                             .frame(maxWidth: .infinity)
-                            .accessibilityLabel("Finishes at \(clockTime(until))")
+                            .accessibilityLabel("Finishes at \(finish)")
                         step("Later", "plus", .later, 1)
                     }
-                    Button { start(work, CanvasLength.until(until).finish(from: Date())) } label: {
+                    Button { begin(.until(until)) } label: {
                         Text("Begin").font(.system(size: 28, weight: .semibold)).frame(maxWidth: .infinity)
                     }
                     .buttonStyle(GalleryButtonStyle(prominent: true))
@@ -257,15 +310,15 @@ private struct CanvasChooser: View {
                     .onAppear { focus = .begin }
                     .accessibilityIdentifier("canvas-begin")
                 } else {
-                    option("In an hour", .hour, .hour, work)
-                    option("This evening", .evening, .evening, work)
+                    option("In an hour", .hour, .hour)
+                    option("This evening", .evening, .evening)
                     Button {
                         until = CanvasLength.suggestedTime(from: Date())
                     } label: { row("At a time you choose", "") }
                     .buttonStyle(GalleryButtonStyle())
                     .focused($focus, equals: .until)
                     .accessibilityIdentifier("canvas-until")
-                    option("Take all day", .day, .day, work)
+                    option("Take all day", .day, .day)
                 }
                 Text("You can leave and come back. The painting keeps its place.")
                     .font(.system(size: 22)).foregroundStyle(GalleryTheme.secondary)
@@ -274,12 +327,11 @@ private struct CanvasChooser: View {
             .frame(maxWidth: .infinity)
             .focusSection()
         }
-        .padding(.horizontal, 100)
         .defaultFocus($focus, .evening)
     }
 
-    private func option(_ title: String, _ length: CanvasLength, _ place: Place, _ work: Painting) -> some View {
-        Button { start(work, length.finish(from: Date())) } label: { row(title, clockTime(length.finish(from: now))) }
+    private func option(_ title: String, _ length: CanvasLength, _ place: Place) -> some View {
+        Button { begin(length) } label: { row(title, clockTime(length.finish(from: now))) }
             .buttonStyle(GalleryButtonStyle())
             .focused($focus, equals: place)
             .accessibilityIdentifier("canvas-\(place)")
@@ -312,13 +364,15 @@ private struct CanvasChooser: View {
 private struct CanvasView: View {
     let painting: Painting
     let session: CanvasSession
-    let startOver: () -> Void
+    /// Shows the chooser again, for this painting or for any. The easel keeps this one meanwhile.
+    let choose: (Painting?) -> Void
 
     @Environment(GallerySession.self) private var gallery
     @Environment(\.dismiss) private var dismiss
     @Environment(\.scenePhase) private var phase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.displayScale) private var displayScale
+    @Environment(\.accessibilityVoiceOverEnabled) private var voiceOver
     @FocusState private var focused: Bool
     @State private var materials: CanvasMaterials?
     @State private var failed = false
@@ -326,6 +380,12 @@ private struct CanvasView: View {
     @State private var controls = true
     @State private var controlsID = UUID()
     @State private var choosing = false
+    /// What is really on the screen. Nil until the GPU has drawn something.
+    @State private var showing: CanvasShowing?
+    @State private var startsAgain = false
+    @State private var clockRevision = 0
+    /// When VoiceOver last heard how far the painting is.
+    @State private var spoken = Date()
 
     var body: some View {
         ZStack {
@@ -333,8 +393,9 @@ private struct CanvasView: View {
             Color(red: 0.905, green: 0.880, blue: 0.825)
             if let materials {
                 CanvasSurface(materials: materials,
-                              scene: CanvasScene(session: session, peek: peek.progress, isActive: phase == .active, reduceMotion: reduceMotion),
-                              onFailure: { failed = true })
+                              scene: CanvasScene(session: session, peek: peek.progress, isActive: phase == .active, reduceMotion: reduceMotion, clockRevision: clockRevision),
+                              onShow: { showing = $0 },
+                              onFailure: { failed = true; release() })
             }
             if controls && !failed {
                 TimelineView(.periodic(from: .now, by: 1)) { context in
@@ -346,9 +407,11 @@ private struct CanvasView: View {
         .ignoresSafeArea()
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("canvas-viewer")
-        .accessibilityLabel("\(painting.title) by \(painting.artistName), being painted")
+        .accessibilityLabel("\(painting.title) by \(painting.artistName)")
         .accessibilityValue(status)
-        .accessibilityHint("Right looks ahead and left comes back. Play/Pause pauses. Down shows more choices.")
+        .accessibilityHint(peek.progress != nil ? "Play/Pause or Back returns to now."
+                           : "Right looks ahead. Play/Pause \(session.isPaused ? "goes on" : "pauses"). Down shows more choices.")
+        .accessibilityAction(named: Text(peek.progress != nil ? "Return to now" : session.isPaused ? "Go on" : "Pause")) { togglePause() }
         .accessibilityAction(named: Text("Look ahead")) { move(.right) }
         .accessibilityAction(named: Text("Look back")) { move(.left) }
         .accessibilityAction(named: Text("More choices")) { move(.down) }
@@ -365,19 +428,44 @@ private struct CanvasView: View {
                 do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
             }
         }
-        .task(id: failed) {
-            guard materials == nil, !failed else { return }
+        .onChange(of: session.isPaused || failed, initial: true) { _, resting in
+            gallery.canvasIs(resting ? .paused : .painting)
+        }
+        .onChange(of: phase) { _, new in
+            // Out of sight, the clock is all it takes to paint this again.
+            if new == .background { release() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
+            // Looking ahead takes a second canvas.
+            if phase == .active { peek.end() } else { release() }
+        }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
+            clockRevision += 1
+        }
+        .task(id: phase == .active && !failed) {
+            guard phase == .active, materials == nil, !failed else { return }
             await load()
+        }
+        .task(id: voiceOver && phase == .active) {
+            // The caption keeps its own time, but it hides, and this one is read aloud.
+            guard voiceOver, phase == .active else { return }
+            while !Task.isCancelled {
+                spoken = Date()
+                do { try await Task.sleep(for: .seconds(5)) } catch { return }
+            }
         }
         .task(id: controlsID) {
             do { try await Task.sleep(for: .seconds(9)) } catch { return }
             withAnimation(reduceMotion ? nil : .easeOut(duration: 0.5)) { controls = false }
         }
-        .task(id: phase == .active ? session : nil) {
-            // Say when it is done, once, if anyone is watching.
-            let left = session.finish.timeIntervalSinceNow
-            guard phase == .active, !session.isPaused, left > 0 else { return }
-            do { try await Task.sleep(for: .seconds(left + 0.5)) } catch { return }
+        .task(id: FinishWatch(session: session, isActive: phase == .active, clockRevision: clockRevision)) {
+            // Say when it is done, once, or on coming back to it. Asking the clock every
+            // minute also gets it right when someone sets the clock.
+            guard phase == .active, !session.isPaused else { return }
+            while !session.isFinished(at: Date()) {
+                let left = max(0, session.finish.timeIntervalSinceNow)
+                do { try await Task.sleep(for: .seconds(min(left + 0.5, 60))) } catch { return }
+            }
             peek.end()
             reveal()
         }
@@ -410,35 +498,45 @@ private struct CanvasView: View {
                 }
             }
             Button("Choose another painting") {
-                startOver()
+                choose(nil)
                 gallery.present(.canvas(nil))
             }
-            Button("Start this one again", role: .destructive) {
-                // Whoever may still open it may paint it again.
-                CanvasEasel.shared.put(nil)
-                startOver()
-                gallery.present(.canvas(painting))
+            if gallery.canBegin(painting) {
+                Button("Start this one again", role: .destructive) {
+                    startsAgain = true
+                    choose(painting)
+                }
             }
             Button("Cancel", role: .cancel) { }
         }
         .alert("The canvas could not be opened", isPresented: $failed) {
-            Button("Try again") { materials = nil }
+            Button("Try again") { }
             Button("Back to gallery", role: .cancel) { dismiss() }
         } message: {
             Text("Your place in the painting is kept.")
         }
         .onDisappear {
-            // A finished painting has been seen, so the easel is free again.
-            if session.isFinished(at: Date()), CanvasEasel.shared.session == session { CanvasEasel.shared.put(nil) }
+            // A finished painting that was really on the screen has been seen, so the easel
+            // is free again. If it is to start again, it waits until the new one begins.
+            if showing == .finished, !startsAgain, session.isFinished(at: Date()),
+               CanvasEasel.shared.session == session { CanvasEasel.shared.put(nil) }
         }
     }
 
     private var status: String {
-        let progress = peek.progress ?? session.progress(at: Date())
+        guard showing != nil else { return "Setting up the easel" }
+        let progress = peek.progress ?? session.progress(at: voiceOver ? spoken : Date())
         let done = "\(Int(progress * 100)) percent"
         if peek.progress != nil { return "Looking ahead, \(done)" }
         if session.isPaused { return "Paused, \(done)" }
-        return progress >= 1 ? "Finished" : "\(done). Finishes at \(clockTime(session.finish))"
+        if progress >= 1 { return showing == .finished ? "Finished" : "The last touches" }
+        return "\(done). Finishes at \(clockTime(session.finish))"
+    }
+
+    private func release() {
+        materials = nil
+        showing = nil
+        peek.end()
     }
 
     private func load() async {
@@ -487,9 +585,17 @@ private struct CanvasView: View {
     }
 
     private func reveal() {
+        spoken = Date()
         withAnimation(reduceMotion ? nil : .easeInOut(duration: 0.4)) { controls = true }
         controlsID = UUID()
     }
+}
+
+/// Everything that decides when the painting is done.
+nonisolated private struct FinishWatch: Equatable {
+    let session: CanvasSession
+    let isActive: Bool
+    let clockRevision: Int
 }
 
 /// Everything that decides when looking ahead is over.
@@ -505,11 +611,12 @@ private struct CanvasCaption: View {
     let film: StrokeFilm?
     let peek: Double?
     let now: Date
+    /// How far the darkening reaches above the text.
+    private static let shade: CGFloat = 220
 
     var body: some View {
         let progress = session.progress(at: now), shown = peek ?? progress
         VStack(alignment: .leading, spacing: 14) {
-            Spacer()
             HStack(spacing: 16) {
                 if peek != nil { Label("Looking ahead to \(clockTime(session.time(at: shown, now: now)))", systemImage: "eye") }
                 else if session.isPaused { Label("Paused", systemImage: "pause.fill") }
@@ -537,14 +644,17 @@ private struct CanvasCaption: View {
         }
         .foregroundStyle(.white)
         .padding(.horizontal, 100)
+        .padding(.top, Self.shade)
         .padding(.bottom, 74)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background {
-            LinearGradient(stops: [.init(color: .clear, location: 0.36),
-                                   .init(color: .black.opacity(0.82), location: 0.70),
-                                   .init(color: .black.opacity(0.92), location: 1)],
-                           startPoint: .top, endPoint: .bottom)
+            // Dark enough behind every line, however many the text needs.
+            VStack(spacing: 0) {
+                LinearGradient(colors: [.clear, .black.opacity(0.82)], startPoint: .top, endPoint: .bottom).frame(height: Self.shade)
+                LinearGradient(colors: [.black.opacity(0.82), .black.opacity(0.92)], startPoint: .top, endPoint: .bottom)
+            }
         }
+        .frame(maxHeight: .infinity, alignment: .bottom)
         .allowsHitTesting(false)
     }
 }

@@ -115,12 +115,50 @@ struct PurchaseFlowTests {
         #expect(session.selection == nil && session.isStorePresented)
 
         let later = GallerySession(purchases: manager, now: { other })
+        // Not today's and not on the easel, so it needs the pass even by its own name.
+        let saved = CanvasEasel.shared.session
+        CanvasEasel.shared.put(nil)
+        defer { CanvasEasel.shared.put(saved) }
+        later.present(.canvas(monet))
+        #expect(later.selection == nil && later.pendingSelection == .canvas(monet))
+        later.dismissPresentation()
+        // Begun while it was free, it may be finished later, but not begun again.
+        CanvasEasel.shared.put(CanvasSession(paintingID: monet.id, start: free, finish: free + 3600))
+        later.present(.canvas(monet))
+        #expect(later.selection == .canvas(monet))
+        #expect(!later.canBegin(monet) && session.canBegin(monet))
+        later.dismissPresentation()
         later.open(URL(string: "galleryglow://canvas")!)
         #expect(later.isStorePresented && later.pendingSelection == .canvas(nil))
         await manager.purchase()
         later.reconcileAccess()
         #expect(later.selection == .canvas(nil))
         #expect(GallerySession.selection(kind: "canvas", identifier: "Hopper/Nighthawks") == nil)
+    }
+
+    @Test func onlyACanvasAtWorkKeepsTheScreenAwake() async throws {
+        let store = TestLifetimeStore()
+        store.access = .unlocked
+        let manager = PurchaseManager(store: store)
+        await manager.prepare()
+        let session = GallerySession(purchases: manager)
+        #expect(!session.keepsAwake)
+        session.timer.next = .short
+        session.present(.canvas(nil))
+        #expect(!session.keepsAwake && session.timer.run == nil && session.timer.next == .short)
+        session.canvasIs(.painting)
+        let run = try #require(session.timer.run)
+        #expect(session.keepsAwake)
+        session.canvasIs(.paused)
+        #expect(!session.keepsAwake && session.timer.run == run)
+        // Choosing another one doesn't give the viewer more time than they asked for.
+        session.canvasIs(.choosing)
+        #expect(!session.keepsAwake && session.timer.run == run)
+        session.present(.gradient(.aurora))
+        #expect(session.keepsAwake && session.timer.run == run)
+        session.dismissPresentation()
+        session.canvasIs(.painting)
+        #expect(!session.keepsAwake && session.timer.run == nil)
     }
 
     @Test func cancellingDoesNotUnlockOrShowAnError() async {

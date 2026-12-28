@@ -102,7 +102,7 @@ private struct GalleryLifecycle: ViewModifier {
     func body(content: Content) -> some View {
         content
             .onOpenURL { session.open($0) }
-            .onChange(of: session.selection != nil) { _, _ in updateIdleTimer() }
+            .onChange(of: session.keepsAwake) { _, _ in updateIdleTimer() }
             .onChange(of: scenePhase) { _, _ in updateIdleTimer() }
             .task(id: scenePhase) {
                 guard scenePhase == .active else { return }
@@ -141,7 +141,7 @@ private struct GalleryLifecycle: ViewModifier {
     }
 
     private func updateIdleTimer() {
-        UIApplication.shared.isIdleTimerDisabled = session.selection != nil && scenePhase == .active
+        UIApplication.shared.isIdleTimerDisabled = session.keepsAwake && scenePhase == .active
     }
 
     private func refreshDay() {
