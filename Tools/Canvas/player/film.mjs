@@ -1,6 +1,8 @@
 // The stroke format and the clock, matching Gallery Glow/StrokeFilm.swift.
 export const FLOATS = 28;
 const UNITS = 3840, TICKS = 4_000_000;
+/** The most whole strokes in one draw. */
+const STROKES = 4096;
 const text = new TextDecoder();
 
 export function crc32(bytes) {
@@ -18,6 +20,8 @@ export function decode(buffer) {
   if (bytes.length < 20 || text.decode(bytes.subarray(0, 4)) !== 'GGBC') throw new Error('This is not a stroke file.');
   if (view.getUint16(4, true) !== 1) throw new Error(`Unknown version ${view.getUint16(4, true)}.`);
   const stride = view.getUint16(6, true), count = view.getUint32(8, true), head = view.getUint32(12, true);
+  // Nothing is allocated for a file that could not hold what it promises.
+  if (stride < 36 || !count || count > 1_000_000 || head > 65_536) throw new Error('This stroke file has impossible sizes.');
   if (bytes.length !== 16 + head + count * stride + 4) throw new Error('The stroke file is cut short.');
   if (crc32(bytes.subarray(0, -4)) !== view.getUint32(bytes.length - 4, true)) throw new Error('The stroke file is damaged.');
   let at = 16;
@@ -30,8 +34,10 @@ export function decode(buffer) {
   for (let i = 0; i < chapters.length; i++) {
     const stage = bytes[at], first = view.getUint32(at + 1, true);
     at += 5;
+    if (stage > 7 || first >= count) throw new Error('The stroke file is damaged.');
     chapters[i] = { stage, first, subject: word() };
   }
+  if (chapters[0]?.first !== 0) throw new Error('The stroke file is damaged.');
   const values = new Float32Array(count * FLOATS), starts = new Float64Array(count), ends = new Float64Array(count), coverage = new Float64Array(count + 1);
   let ticks = 0;
   for (let i = 0; i < count; i++) {
@@ -81,7 +87,7 @@ export function draws(film, from, to, screens = Infinity) {
   const list = [];
   let next = from.stroke;
   if (from.part > 0) list.push({ first: next++, count: 1, from: from.part, to: 2 });
-  let last = to.stroke;
+  let last = Math.min(to.stroke, next + STROKES);
   const limit = film.coverage[next] + screens;
   if (film.coverage[last] > limit) {
     let low = next, high = last;

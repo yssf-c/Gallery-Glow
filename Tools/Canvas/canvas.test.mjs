@@ -49,6 +49,12 @@ test('damage is noticed', async () => {
   assert.throws(() => decode(bytes.buffer), /damaged/);
   assert.throws(() => decode(bytes.buffer.slice(0, 5000)), /cut short/);
   assert.throws(() => decode(new ArrayBuffer(40)), /not a stroke file/);
+  // Sizes that would take gigabytes, or make every stroke read the next one.
+  for (const [offset, value] of [[6, 20], [8, 0], [8, 4e9], [12, 4e9]]) {
+    const header = bytes.slice(0, 5000), view = new DataView(header.buffer);
+    offset === 6 ? view.setUint16(offset, value, true) : view.setUint32(offset, value, true);
+    assert.throws(() => decode(header.buffer), /impossible sizes/);
+  }
 });
 
 test('a change of pace keeps the paint', () => {

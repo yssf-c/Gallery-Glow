@@ -10,6 +10,8 @@ private struct FilmWriter {
     var chapters: [(UInt8, UInt32, String)] = [(0, 0, ""), (2, 2, "the sky"), (3, 4, "the sea"), (7, 7, "")]
     var strokes = 8
     var extra = 0
+    var frame: [Float] = [0, 0.1, 1, 0.8]
+    var width: UInt16 = 4096
 
     var data: Data {
         var out = Data(), head = Data()
@@ -21,7 +23,7 @@ private struct FilmWriter {
             data.append(contentsOf: text.utf8)
         }
         add(id, to: &head)
-        for value in [Float(0), 0.1, 1, 0.8, settle] { add(value.bitPattern, to: &head) }
+        for value in frame + [settle] { add(value.bitPattern, to: &head) }
         head.append(UInt8(chapters.count))
         for (stage, first, subject) in chapters {
             head.append(stage)
@@ -42,8 +44,8 @@ private struct FilmWriter {
             add(UInt16(6554 + index), to: &out)
             add(UInt16(13107), to: &out)
             for delta in [Int16(1000), 0, 2000, 0, 3000, -500] { add(delta, to: &out) }
-            add(UInt16(4096), to: &out)
-            out.append(contentsOf: [255, 128, 10, 20, 30, 230, 40, 50, 60, 200, 100, 0, UInt8(index), 0x5A])
+            add(width, to: &out)
+            out.append(contentsOf: [255, 128, 10, 20, 30, 230, 40, 50, 60, 200, 100, 0, UInt8(truncatingIfNeeded: index), 0x5A])
             add(ticks, to: &out)
             add(ticks, to: &out)
             out.append(contentsOf: [UInt8](repeating: 0, count: extra))
@@ -102,6 +104,10 @@ struct StrokeFilmTests {
         #expect(throws: StrokeFilm.Failure.damaged) { try StrokeFilm(data: FilmWriter(chapters: [(0, 3, "")]).data) }
         #expect(throws: StrokeFilm.Failure.damaged) { try StrokeFilm(data: FilmWriter(chapters: [(9, 0, "")]).data) }
         #expect(throws: StrokeFilm.Failure.damaged) { try StrokeFilm(data: FilmWriter(chapters: [(0, 0, ""), (1, 99, "")]).data) }
+        #expect(throws: StrokeFilm.Failure.damaged) { try StrokeFilm(data: FilmWriter(width: 0).data) }
+        for frame: [Float] in [[.nan, 0, 1, 1], [0, 0, .infinity, 1], [0.5, 0, 0.6, 1], [0, -0.1, 1, 1], [0, 0, 1, .nan]] {
+            #expect(throws: StrokeFilm.Failure.damaged) { try StrokeFilm(data: FilmWriter(frame: frame).data) }
+        }
     }
 
     @Test func noticesAnyFlippedByteWithoutCrashing() {
@@ -195,6 +201,19 @@ struct CanvasPlaybackTests {
         #expect(work.reached.stroke > 0)
     }
 
+    @Test func manySmallStrokesAreSharedOutOverFrames() throws {
+        let film = try StrokeFilm(data: FilmWriter(strokes: 10_000, width: 1).data)
+        let end = CanvasPosition(stroke: 10_000)
+        var here = CanvasPosition.bare, frames = 0
+        while here < end, frames < 10 {
+            let work = film.draws(from: here, to: end)
+            #expect(work.draws.map(\.count).reduce(0, +) <= StrokeFilm.strokesPerDraw)
+            here = work.reached
+            frames += 1
+        }
+        #expect(here == end && frames == 3)
+    }
+
     @Test func changingThePaceKeepsThePaint() {
         let painted = CanvasPosition(stroke: 12, part: 0.3)
         #expect(CanvasPosition(stroke: 12, part: 0.1).keeping(painted) == painted)
@@ -261,8 +280,10 @@ struct CanvasSessionTests {
         #expect(session.duration == 7200)
         // A clock set back while paused must not lose any of the painting.
         session.pause(at: noon + 5400)
+        #expect(session.time(at: 0.25, now: noon) == noon)
         session.resume(at: noon)
-        #expect(session.progress(at: noon + 5400) == 0.25)
+        #expect(session.progress(at: noon) == 0.25)
+        #expect(session.finish == noon + 5400)
     }
 
     @Test func finishingNowStartsFromHere() {

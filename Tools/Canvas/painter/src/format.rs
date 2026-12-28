@@ -26,7 +26,7 @@ pub struct Film {
 fn unit(v: f32) -> u8 { (v.clamp(0.0, 1.0) * 255.0).round() as u8 }
 
 fn text(out: &mut Vec<u8>, s: &str) {
-    out.push(s.len() as u8);
+    out.push(u8::try_from(s.len()).expect("at most 255 bytes of text"));
     out.extend(s.as_bytes());
 }
 
@@ -51,6 +51,8 @@ pub fn encode(film: &Film) -> Vec<u8> {
         text(&mut head, &c.name);
     }
     while (head.len() + 16) % 4 != 0 { head.push(0); }
+    // What StrokeFilm.swift accepts.
+    assert!(head.len() <= 65_536 && (1..=1_000_000).contains(&film.strokes.len()), "too large, or empty");
     let mut out = b"GGBC".to_vec();
     out.extend(VERSION.to_le_bytes());
     out.extend((STRIDE as u16).to_le_bytes());
@@ -81,6 +83,7 @@ pub fn encode(film: &Film) -> Vec<u8> {
             out.extend((ticks as u16).to_le_bytes());
         }
     }
+    assert_eq!(written, TICKS as u64, "a pause is too long to write down");
     let crc = crc32(&out);
     out.extend(crc.to_le_bytes());
     out

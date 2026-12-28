@@ -65,7 +65,7 @@ nonisolated struct CanvasSession: Codable, Equatable, Sendable {
 
     /// When the canvas looks like this, for the caption while looking ahead.
     func time(at progress: Double, now: Date) -> Date {
-        let shift = pausedAt.map { max(0, now.timeIntervalSince($0)) } ?? 0
+        let shift = pausedAt.map { now.timeIntervalSince($0) } ?? 0
         return start.addingTimeInterval(duration * progress + shift)
     }
 
@@ -74,10 +74,11 @@ nonisolated struct CanvasSession: Codable, Equatable, Sendable {
         pausedAt = max(now, start)
     }
 
-    /// The finish moves back by the length of the pause.
+    /// The finish moves by the length of the pause. If the clock was set back meanwhile
+    /// that length is negative, and the painting still goes on from where it was.
     mutating func resume(at now: Date) {
         guard let pausedAt else { return }
-        let gone = max(0, now.timeIntervalSince(pausedAt))
+        let gone = now.timeIntervalSince(pausedAt)
         start = start.addingTimeInterval(gone)
         finish = finish.addingTimeInterval(gone)
         self.pausedAt = nil

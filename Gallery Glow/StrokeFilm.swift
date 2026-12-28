@@ -28,6 +28,8 @@ nonisolated struct StrokeFilm: Sendable {
     static let floatsPerStroke = 28
     /// The width of the picture in units: one unit is a pixel on a 4K screen.
     static let units: Float = 3840
+    /// The most whole strokes in one draw. A big brush reaches the limit on paint first.
+    static let strokesPerDraw = 4096
 
     let paintingID: String
     let frame: Frame
@@ -91,14 +93,18 @@ nonisolated struct StrokeFilm: Sendable {
                 let length = Int(reader.byte(cursor))
                 guard cursor + 1 + length <= body else { throw Failure.damaged }
                 defer { cursor += 1 + length }
-                return String(decoding: reader.bytes[(cursor + 1)..<(cursor + 1 + length)], as: UTF8.self)
+                guard let text = String(bytes: reader.bytes[(cursor + 1)..<(cursor + 1 + length)], encoding: .utf8) else { throw Failure.damaged }
+                return text
             }
             paintingID = try text()
             guard cursor + 21 <= body else { throw Failure.damaged }
             frame = Frame(x: reader.float(cursor), y: reader.float(cursor + 4),
                           width: reader.float(cursor + 8), height: reader.float(cursor + 12))
             settle = Double(reader.float(cursor + 16))
-            guard frame.width > 0, frame.height > 0, settle > 0.5, settle < 1 else { throw Failure.damaged }
+            // Not a number fails all of these too.
+            guard frame.width > 0, frame.height > 0, frame.x >= 0, frame.y >= 0,
+                  frame.x + frame.width <= 1.0001, frame.y + frame.height <= 1.0001,
+                  settle > 0.5, settle < 1 else { throw Failure.damaged }
             let chapterCount = Int(reader.byte(cursor + 20))
             cursor += 21
             var outline: [(stage: Stage, subject: String, first: Int)] = []
@@ -119,6 +125,8 @@ nonisolated struct StrokeFilm: Sendable {
             var ticks = 0, covered = 0.0
             for index in 0..<count {
                 let at = body + index * stride
+                // The shader divides by the width.
+                guard reader.uint16(at + 16) > 0 else { throw Failure.damaged }
                 let (width, length) = append(reader, at)
                 ticks += Int(reader.uint16(at + 32))
                 starts.append(Double(ticks) / 4_000_000 * settle)
@@ -274,7 +282,8 @@ nonisolated extension StrokeFilm {
     }
 
     /// The draws that take the canvas from one position to a later one, stopping
-    /// after about `screens` of paint so a long catch-up never holds up a frame.
+    /// after about `screens` of paint, or `strokesPerDraw` small strokes, so a long
+    /// catch-up never holds up a frame.
     func draws(from: CanvasPosition, to: CanvasPosition, upTo screens: Float = .infinity) -> (draws: [CanvasDraw], reached: CanvasPosition) {
         guard to > from else { return ([], from) }
         if from.stroke == to.stroke {
@@ -287,7 +296,7 @@ nonisolated extension StrokeFilm {
             next += 1
         }
         let limit = coverage[next] + screens
-        var last = to.stroke
+        var last = min(to.stroke, next + Self.strokesPerDraw)
         if coverage[last] > limit {
             // The furthest stroke within the limit, but always at least one.
             var low = next, high = last
@@ -331,6 +340,8 @@ nonisolated extension StrokeFilm {
         guard let url = url(for: paintingID) else { throw Failure.notAFilm }
         let film = try StrokeFilm(data: Data(contentsOf: url, options: .mappedIfSafe))
         guard film.paintingID == paintingID else { throw Failure.notAFilm }
+        // The painter gives out every tick, so a finished export ends exactly here.
+        guard film.ends.last == film.settle else { throw Failure.damaged }
         return film
     }
 }
