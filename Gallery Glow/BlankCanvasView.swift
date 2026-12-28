@@ -387,7 +387,8 @@ private struct CanvasView: View {
     /// When VoiceOver last heard how far the painting is.
     @State private var spoken = Date()
 
-    var body: some View {
+    // In three parts, which the compiler checks far faster than one long chain.
+    private var picture: some View {
         ZStack {
             // A primed canvas, which is also what the painting starts as.
             Color(red: 0.905, green: 0.880, blue: 0.825)
@@ -415,112 +416,120 @@ private struct CanvasView: View {
         .accessibilityAction(named: Text("Look ahead")) { move(.right) }
         .accessibilityAction(named: Text("Look back")) { move(.left) }
         .accessibilityAction(named: Text("More choices")) { move(.down) }
-        .focusable(!failed && !choosing)
-        .focused($focused)
-        .defaultFocus($focused, true)
-        .focusEffectDisabled()
-        .onChange(of: phase, initial: true) { _, new in focused = new == .active && !failed }
-        .task(id: phase == .active && !failed && !choosing) {
-            guard phase == .active, !failed, !choosing else { return }
-            // The gallery can still claim focus just after this appears.
-            for _ in 0..<15 {
-                if !focused { focused = true }
-                do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
+    }
+
+    private var attended: some View {
+        picture
+            .focusable(!failed && !choosing)
+            .focused($focused)
+            .defaultFocus($focused, true)
+            .focusEffectDisabled()
+            .onChange(of: phase, initial: true) { _, new in focused = new == .active && !failed }
+            .task(id: phase == .active && !failed && !choosing) {
+                guard phase == .active, !failed, !choosing else { return }
+                // The gallery can still claim focus just after this appears.
+                for _ in 0..<15 {
+                    if !focused { focused = true }
+                    do { try await Task.sleep(for: .milliseconds(100)) } catch { return }
+                }
             }
-        }
-        .onChange(of: session.isPaused || failed, initial: true) { _, resting in
-            gallery.canvasIs(resting ? .paused : .painting)
-        }
-        .onChange(of: phase) { _, new in
-            // Out of sight, the clock is all it takes to paint this again.
-            if new == .background { release() }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
-            // Looking ahead takes a second canvas.
-            if phase == .active { peek.end() } else { release() }
-        }
-        .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
-            clockRevision += 1
-        }
-        .task(id: phase == .active && !failed) {
-            guard phase == .active, materials == nil, !failed else { return }
-            await load()
-        }
-        .task(id: voiceOver && phase == .active) {
-            // The caption keeps its own time, but it hides, and this one is read aloud.
-            guard voiceOver, phase == .active else { return }
-            while !Task.isCancelled {
-                spoken = Date()
-                do { try await Task.sleep(for: .seconds(5)) } catch { return }
+            .onChange(of: session.isPaused || failed, initial: true) { _, resting in
+                gallery.canvasIs(resting ? .paused : .painting)
             }
-        }
-        .task(id: controlsID) {
-            do { try await Task.sleep(for: .seconds(9)) } catch { return }
-            withAnimation(reduceMotion ? nil : .easeOut(duration: 0.5)) { controls = false }
-        }
-        .task(id: FinishWatch(session: session, isActive: phase == .active, clockRevision: clockRevision)) {
-            // Say when it is done, once, or on coming back to it. Asking the clock every
-            // minute also gets it right when someone sets the clock.
-            guard phase == .active, !session.isPaused else { return }
-            while !session.isFinished(at: Date()) {
-                let left = max(0, session.finish.timeIntervalSinceNow)
-                do { try await Task.sleep(for: .seconds(min(left + 0.5, 60))) } catch { return }
+            .onChange(of: phase) { _, new in
+                // Out of sight, the clock is all it takes to paint this again.
+                if new == .background { release() }
             }
-            peek.end()
-            reveal()
-        }
-        .task(id: PeekWatch(peek: peek, session: session, isActive: phase == .active)) {
-            // Looking ahead ends by itself, and the canvas quietly fades back to the present.
-            guard phase == .active, let left = peek.remaining(in: session, at: Date()) else { return }
-            do { try await Task.sleep(for: .seconds(left)) } catch { return }
-            peek.end()
-        }
-        .onTapGesture {
-            peek.touch(at: Date())
-            toggleControls()
-        }
-        .onMoveCommand(perform: move)
-        .onPlayPauseCommand(perform: togglePause)
-        .onExitCommand {
-            if peek.progress != nil {
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
+                // Looking ahead takes a second canvas.
+                if phase == .active { peek.end() } else { release() }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in
+                clockRevision += 1
+            }
+            .task(id: phase == .active && !failed) {
+                guard phase == .active, materials == nil, !failed else { return }
+                await load()
+            }
+            .task(id: voiceOver && phase == .active) {
+                // The caption keeps its own time, but it hides, and this one is read aloud.
+                guard voiceOver, phase == .active else { return }
+                while !Task.isCancelled {
+                    spoken = Date()
+                    do { try await Task.sleep(for: .seconds(5)) } catch { return }
+                }
+            }
+    }
+
+    var body: some View {
+        attended
+            .task(id: controlsID) {
+                do { try await Task.sleep(for: .seconds(9)) } catch { return }
+                withAnimation(reduceMotion ? nil : .easeOut(duration: 0.5)) { controls = false }
+            }
+            .task(id: FinishWatch(session: session, isActive: phase == .active, clockRevision: clockRevision)) {
+                // Say when it is done, once, or on coming back to it. Asking the clock every
+                // minute also gets it right when someone sets the clock.
+                guard phase == .active, !session.isPaused else { return }
+                while !session.isFinished(at: Date()) {
+                    let left = max(0, session.finish.timeIntervalSinceNow)
+                    do { try await Task.sleep(for: .seconds(min(left + 0.5, 60))) } catch { return }
+                }
                 peek.end()
                 reveal()
-            } else {
-                dismiss()
             }
-        }
-        .confirmationDialog(painting.title, isPresented: $choosing, titleVisibility: .visible) {
-            if !session.isFinished(at: Date()) {
-                Button("Finish it now") {
+            .task(id: PeekWatch(peek: peek, session: session, isActive: phase == .active)) {
+                // Looking ahead ends by itself, and the canvas quietly fades back to the present.
+                guard phase == .active, let left = peek.remaining(in: session, at: Date()) else { return }
+                do { try await Task.sleep(for: .seconds(left)) } catch { return }
+                peek.end()
+            }
+            .onTapGesture {
+                peek.touch(at: Date())
+                toggleControls()
+            }
+            .onMoveCommand(perform: move)
+            .onPlayPauseCommand(perform: togglePause)
+            .onExitCommand {
+                if peek.progress != nil {
                     peek.end()
-                    CanvasEasel.shared.change { $0.hurry(at: Date(), over: reduceMotion ? 40 : 15) }
                     reveal()
+                } else {
+                    dismiss()
                 }
             }
-            Button("Choose another painting") {
-                choose(nil)
-                gallery.present(.canvas(nil))
-            }
-            if gallery.canBegin(painting) {
-                Button("Start this one again", role: .destructive) {
-                    startsAgain = true
-                    choose(painting)
+            .confirmationDialog(painting.title, isPresented: $choosing, titleVisibility: .visible) {
+                if !session.isFinished(at: Date()) {
+                    Button("Finish it now") {
+                        peek.end()
+                        CanvasEasel.shared.change { $0.hurry(at: Date(), over: reduceMotion ? 40 : 15) }
+                        reveal()
+                    }
                 }
+                Button("Choose another painting") {
+                    choose(nil)
+                    gallery.present(.canvas(nil))
+                }
+                if gallery.canBegin(painting) {
+                    Button("Start this one again", role: .destructive) {
+                        startsAgain = true
+                        choose(painting)
+                    }
+                }
+                Button("Cancel", role: .cancel) { }
             }
-            Button("Cancel", role: .cancel) { }
-        }
-        .alert("The canvas could not be opened", isPresented: $failed) {
-            Button("Try again") { }
-            Button("Back to gallery", role: .cancel) { dismiss() }
-        } message: {
-            Text("Your place in the painting is kept.")
-        }
-        .onDisappear {
-            // A finished painting that was really on the screen has been seen, so the easel
-            // is free again. If it is to start again, it waits until the new one begins.
-            if showing == .finished, !startsAgain, session.isFinished(at: Date()),
-               CanvasEasel.shared.session == session { CanvasEasel.shared.put(nil) }
-        }
+            .alert("The canvas could not be opened", isPresented: $failed) {
+                Button("Try again") { }
+                Button("Back to gallery", role: .cancel) { dismiss() }
+            } message: {
+                Text("Your place in the painting is kept.")
+            }
+            .onDisappear {
+                // A finished painting that was really on the screen has been seen, so the easel
+                // is free again. If it is to start again, it waits until the new one begins.
+                if showing == .finished, !startsAgain, session.isFinished(at: Date()),
+                   CanvasEasel.shared.session == session { CanvasEasel.shared.put(nil) }
+            }
     }
 
     private var status: String {
