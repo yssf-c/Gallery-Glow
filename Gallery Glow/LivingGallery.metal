@@ -63,23 +63,32 @@ static float drops(float2 uv, float t, float depth, float wind, bool snow) {
     bool snow = art == 9 || art == 11;
     float3 mask = float3(flow.sample(maskSampler, uv).rgb);
     float depth = saturate((uv.y - horizon) / max(.01, 1.0 - horizon));
-    float wavePhase = 33 * log(.13 + depth) + sin(uv.x * 25 + t * .5);
-    float wave = sin(wavePhase - t * 2.7) + .47 * sin(wavePhase * 2.4 + uv.x * 49 - t * 4.1);
-    float2 current = float2(sin(wavePhase * .78 - t * 1.6), wave * .52)
-        * (.36 + depth) * (art == 16 ? .004 : .0026) * (.85 + wind);
-    float2 sky = float2(.0038 * sin(t * .24 + uv.y * 6), .0007 * sin(t * .28 + uv.x * 9));
-    float2 foliage = float2(.0015, .0019) * sin(t * 1.6 + uv.x * 22 + uv.y * 7);
-    if (falls) {
-        // Move the paint in broad sections: per-strand offsets would shred it.
-        float stream = sin(uv.y * 118 - t * 7 + 6 * columnNoise(uv.x * 60, 5));
-        foliage = float2(.00023 * wave, .0012 * stream);
+    // The masks are sparse. Only water and waterfalls need the wave field.
+    // Keep the soft, linearly sampled edges, even for very small weights.
+    float wave = 0;
+    float2 current = float2(0);
+    if (mask.g != 0 || (falls && mask.b != 0)) {
+        float wavePhase = 33 * log(.13 + depth) + sin(uv.x * 25 + t * .5);
+        wave = sin(wavePhase - t * 2.7) + .47 * sin(wavePhase * 2.4 + uv.x * 49 - t * 4.1);
+        current = float2(sin(wavePhase * .78 - t * 1.6), wave * .52)
+            * (.36 + depth) * (art == 16 ? .004 : .0026) * (.85 + wind);
     }
-    float2 offset = mask.r * sky + mask.g * current + mask.b * foliage;
-    offset *= printArt ? .42 : 1.0;
-    float2 delta = clamp(offset * size, float2(-12), float2(12));
-    // Both the destination and the source must belong to the same material.
-    float3 source = float3(flow.sample(maskSampler, uv + delta / size).rgb);
-    delta *= saturate(dot(mask, source));
+    float2 delta = float2(0);
+    if (any(mask != float3(0))) {
+        float2 sky = float2(.0038 * sin(t * .24 + uv.y * 6), .0007 * sin(t * .28 + uv.x * 9));
+        float2 foliage = float2(.0015, .0019) * sin(t * 1.6 + uv.x * 22 + uv.y * 7);
+        if (falls && mask.b != 0) {
+            // Move the paint in broad sections: per-strand offsets would shred it.
+            float stream = sin(uv.y * 118 - t * 7 + 6 * columnNoise(uv.x * 60, 5));
+            foliage = float2(.00023 * wave, .0012 * stream);
+        }
+        float2 offset = mask.r * sky + mask.g * current + mask.b * foliage;
+        offset *= printArt ? .42 : 1.0;
+        delta = clamp(offset * size, float2(-12), float2(12));
+        // Both the destination and the source must belong to the same material.
+        float3 source = float3(flow.sample(maskSampler, uv + delta / size, level(0)).rgb);
+        delta *= saturate(dot(mask, source));
+    }
     float2 point = clamp(position + delta, bounds.xy + .5, bounds.xy + size - .5);
     half4 sampleColor = layer.sample(point);
     float3 color = float3(sampleColor.rgb);
@@ -138,7 +147,7 @@ static float drops(float2 uv, float t, float depth, float wind, bool snow) {
     if (falls) {
         // The rapids at the foot of the Andes flow sideways, so soften strands there.
         float vertical = art == 8 ? 1 - .65 * smoothstep(.88, .91, uv.y) : 1;
-        color += mask.b * .052 * vertical * strands(uv, t);
+        if (mask.b != 0) color += mask.b * .052 * vertical * strands(uv, t);
         float2 base = art == 8 ? float2(.59,.835) : float2(.457,.748);
         color += pool(uv, base, float2(.032,.021)) * (.045 + .016 * sin(t * 2));
     }
