@@ -316,6 +316,8 @@ struct CanvasSessionTests {
         #expect(CanvasLength.hour.finish(from: late) == late + 3600)
         #expect(CanvasLength.day.finish(from: late) == late + 12 * 3600)
         #expect(CanvasLength.until(late - 5).finish(from: late) == late + CanvasLength.shortest)
+        // The clock was set back an hour after someone chose the latest time.
+        #expect(CanvasLength.until(late + 25 * 3600).finish(from: late) == late + CanvasLength.longest)
     }
 
     @Test func aChosenTimeStaysOnQuartersAndWithinADay() {
@@ -403,6 +405,20 @@ struct CanvasSessionTests {
         #expect(peek.remaining(in: session, at: noon + 156) == 0)
         // A clock that was set back must not keep the look ahead open.
         #expect(peek.remaining(in: session, at: noon - 9000) == CanvasPeek.patience)
+    }
+
+    @Test func aDisplayThatNeverAnswersIsNotAskedForever() {
+        var display = CanvasDisplay(), repeats = 0
+        while repeats < 100, display.mayRepeat() { repeats += 1 }
+        #expect(repeats == CanvasDisplay.mostRepeats)
+        display.showed()
+        let again = display.mayRepeat()
+        #expect(again)
+        // A short gap passes, a long one doesn't, and neither counts toward the next.
+        let short = [50, 51.9].map { display.mayMiss(at: $0) }
+        display.found()
+        let long = [90, 91, 92].map { display.mayMiss(at: $0) }
+        #expect(short == [true, true] && long == [true, true, false])
     }
 }
 

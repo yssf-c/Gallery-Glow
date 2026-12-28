@@ -134,6 +134,7 @@ private struct CanvasPreview: View {
 struct BlankCanvasView: View {
     /// Nil offers all of them.
     let painting: Painting?
+    @Environment(GallerySession.self) private var gallery
     @State private var isOnEasel: Bool
     /// The painting on the easel, when it is about to begin again. It stays there until then.
     @State private var again: Painting?
@@ -153,7 +154,12 @@ struct BlankCanvasView: View {
             CanvasChooser(only: again ?? painting, startsAgain: again != nil) { work, finish in
                 CanvasEasel.shared.put(CanvasSession(paintingID: work.id, start: Date(), finish: finish))
                 again = nil
-                isOnEasel = true
+                if painting == nil {
+                    // From here on this is a viewing of that painting, which a refund doesn't interrupt.
+                    gallery.present(.canvas(work))
+                } else {
+                    isOnEasel = true
+                }
             }
         }
     }
@@ -168,6 +174,7 @@ private struct CanvasChooser: View {
     @Environment(GallerySession.self) private var gallery
     @Environment(\.dismiss) private var dismiss
     @Environment(\.dynamicTypeSize) private var textSize
+    @Environment(\.scenePhase) private var phase
     @FocusState private var focus: Place?
     @State private var chosen: Painting?
     @State private var last: Painting?
@@ -216,6 +223,8 @@ private struct CanvasChooser: View {
                 do { try await Task.sleep(for: .seconds(20)) } catch { return }
             }
         }
+        .onChange(of: phase) { now = Date() }
+        .onReceive(NotificationCenter.default.publisher(for: UIApplication.significantTimeChangeNotification)) { _ in now = Date() }
         .onAppear { gallery.canvasIs(.choosing) }
         .confirmationDialog(replacing.title, isPresented: Binding(get: { asking != nil }, set: { if !$0 { asking = nil } }),
                             titleVisibility: .visible, presenting: asking) { length in
@@ -380,7 +389,7 @@ private struct CanvasView: View {
     @State private var controls = true
     @State private var controlsID = UUID()
     @State private var choosing = false
-    /// What is really on the screen. Nil until the GPU has drawn something.
+    /// What has been drawn. Nil until the GPU has drawn something.
     @State private var showing: CanvasShowing?
     @State private var startsAgain = false
     @State private var clockRevision = 0
@@ -478,7 +487,7 @@ private struct CanvasView: View {
                 peek.end()
                 reveal()
             }
-            .task(id: PeekWatch(peek: peek, session: session, isActive: phase == .active)) {
+            .task(id: PeekWatch(peek: peek, session: session, isActive: phase == .active, clockRevision: clockRevision)) {
                 // Looking ahead ends by itself, and the canvas quietly fades back to the present.
                 guard phase == .active, let left = peek.remaining(in: session, at: Date()) else { return }
                 do { try await Task.sleep(for: .seconds(left)) } catch { return }
@@ -525,9 +534,9 @@ private struct CanvasView: View {
                 Text("Your place in the painting is kept.")
             }
             .onDisappear {
-                // A finished painting that was really on the screen has been seen, so the easel
-                // is free again. If it is to start again, it waits until the new one begins.
-                if showing == .finished, !startsAgain, session.isFinished(at: Date()),
+                // A finished painting that the display has shown leaves the easel. In doubt, as
+                // with the television off, it stays. If it is to start again, it waits until the new one begins.
+                if showing == .seen, !startsAgain, session.isFinished(at: Date()),
                    CanvasEasel.shared.session == session { CanvasEasel.shared.put(nil) }
             }
     }
@@ -538,7 +547,7 @@ private struct CanvasView: View {
         let done = "\(Int(progress * 100)) percent"
         if peek.progress != nil { return "Looking ahead, \(done)" }
         if session.isPaused { return "Paused, \(done)" }
-        if progress >= 1 { return showing == .finished ? "Finished" : "The last touches" }
+        if progress >= 1 { return showing == .painting ? "The last touches" : "Finished" }
         return "\(done). Finishes at \(clockTime(session.finish))"
     }
 
@@ -557,7 +566,8 @@ private struct CanvasView: View {
         } catch is CancellationError {
             // Left before it was ready.
         } catch {
-            failed = true
+            // A load that was left behind has nothing to say about the next one.
+            if !Task.isCancelled { failed = true }
         }
     }
 
@@ -612,6 +622,7 @@ nonisolated private struct PeekWatch: Equatable {
     let peek: CanvasPeek
     let session: CanvasSession
     let isActive: Bool
+    let clockRevision: Int
 }
 
 private struct CanvasCaption: View {

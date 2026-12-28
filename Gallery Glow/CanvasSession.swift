@@ -9,7 +9,7 @@ nonisolated enum CanvasLength: Equatable, Sendable {
         switch self {
         case .hour: return now.addingTimeInterval(3600)
         case .day: return now.addingTimeInterval(12 * 3600)
-        case .until(let time): return max(time, now.addingTimeInterval(Self.shortest))
+        case .until(let time): return min(now.addingTimeInterval(Self.longest), max(time, now.addingTimeInterval(Self.shortest)))
         case .evening:
             // Eleven at night, unless that has gone or is too close to enjoy.
             let hour = calendar.component(.hour, from: now)
@@ -152,6 +152,33 @@ nonisolated struct CanvasPeek: Equatable, Sendable {
         guard !session.isPaused else { return max(0, patience) }
         return max(0, min(patience, session.time(at: progress, now: now).timeIntervalSince(now)))
     }
+}
+
+/// How long to go on when the display won't take a picture, or says it never showed one.
+nonisolated struct CanvasDisplay: Equatable, Sendable {
+    private var missedSince: TimeInterval?
+    private var repeats = 0
+    static let patience: TimeInterval = 2
+    /// Some displays may never say that they showed anything, so this has to end.
+    static let mostRepeats = 3
+
+    /// There was nothing to draw on. Whether to try again.
+    mutating func mayMiss(at now: TimeInterval) -> Bool {
+        let since = missedSince ?? now
+        missedSince = since
+        return now - since < Self.patience
+    }
+
+    mutating func found() { missedSince = nil }
+
+    /// The picture was dropped. Whether to draw it again.
+    mutating func mayRepeat() -> Bool {
+        guard repeats < Self.mostRepeats else { return false }
+        repeats += 1
+        return true
+    }
+
+    mutating func showed() { repeats = 0 }
 }
 
 nonisolated extension StrokeFilm {

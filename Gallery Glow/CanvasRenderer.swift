@@ -36,6 +36,7 @@ nonisolated struct CanvasMaterials: @unchecked Sendable {
             .generateMipmaps: NSNumber(value: false),
             .textureUsage: NSNumber(value: MTLTextureUsage.shaderRead.rawValue),
         ])
+        try Task.checkCancellation()
         let brush = try brushTexture(Data(contentsOf: brushURL), device: device, queue: queue)
         let pipelines = try Self.pipelines(device)
         return CanvasMaterials(film: film, strokes: strokes, brush: brush, artwork: artwork,
@@ -92,6 +93,16 @@ nonisolated struct CanvasMaterials: @unchecked Sendable {
 /// Says whether the GPU did the work.
 nonisolated private func whenCompleted(_ commands: any MTLCommandBuffer, _ action: @escaping @Sendable (Bool) -> Void) {
     commands.addCompletedHandler { action($0.status == .completed) }
+}
+
+/// Says whether the picture reached the screen or was dropped on the way. Call before presenting.
+nonisolated private func whenPresented(_ drawable: any MTLDrawable, by commands: any MTLCommandBuffer, _ action: @escaping @Sendable (Bool) -> Void) {
+    #if targetEnvironment(simulator)
+    // The simulator has no display to ask.
+    whenCompleted(commands, action)
+    #else
+    drawable.addPresentedHandler { action($0.presentedTime > 0) }
+    #endif
 }
 
 /// One step toward a goal, landing on it exactly.
@@ -246,8 +257,8 @@ nonisolated struct CanvasScene: Equatable {
     var clockRevision = 0
 }
 
-/// What has really reached the screen, once the GPU says so.
-nonisolated enum CanvasShowing: Equatable { case painting, finished }
+/// What the GPU has drawn. `seen` is a finished picture that the display says it showed.
+nonisolated enum CanvasShowing: Equatable { case painting, finished, seen }
 
 struct CanvasSurface: UIViewRepresentable {
     let materials: CanvasMaterials
@@ -306,6 +317,9 @@ final class CanvasSurfaceView: UIView {
     private var framesInFlight = 0
     private var needsShow = true
     private var showing: CanvasShowing?
+    private var display = CanvasDisplay()
+    /// Counts the pictures, because only the newest one matters.
+    private var newest = 0
 
     init(materials: CanvasMaterials) {
         self.materials = materials
@@ -334,6 +348,7 @@ final class CanvasSurfaceView: UIView {
         link = nil
         alarm?.cancel()
         alarm = nil
+        display = CanvasDisplay()
     }
 
     override func didMoveToWindow() {
@@ -359,6 +374,7 @@ final class CanvasSurfaceView: UIView {
         isPresentKept = false
         isRewinding = false
         returnBegan = nil
+        newest += 1
         guard front != nil else { return fail() }
         wake()
     }
@@ -373,6 +389,7 @@ final class CanvasSurfaceView: UIView {
 
     private func sceneChanged(from old: CanvasScene?) {
         guard let scene else { return }
+        display = CanvasDisplay()
         if scene.reduceMotion != old?.reduceMotion {
             // The second canvas means something else in the other mode.
             back = nil
@@ -389,7 +406,7 @@ final class CanvasSurfaceView: UIView {
         alarm = nil
         needsShow = true
         guard scene?.isActive == true, renderer != nil, window != nil, link == nil else { return }
-        let link = CADisplayLink(target: self, selector: #selector(tick))
+        let link = CADisplayLink(target: self, selector: #selector(tick(_:)))
         link.preferredFrameRateRange = CAFrameRateRange(minimum: 24, maximum: 30, preferred: 30)
         link.add(to: .main, forMode: .common)
         self.link = link
@@ -414,7 +431,7 @@ final class CanvasSurfaceView: UIView {
 
     // MARK: Drawing
 
-    @objc private func tick() {
+    @objc private func tick(_ sender: CADisplayLink) {
         // Never queue work faster than the GPU finishes it.
         guard let scene, scene.isActive, let renderer, let front, framesInFlight < 2 else { return }
         do {
@@ -438,23 +455,23 @@ final class CanvasSurfaceView: UIView {
             // The painting went on meanwhile. Catch up out of sight, then fade to it.
             let position = film.position(at: present, lasting: length).keeping(back.position)
             guard try renderer.paint(back, to: position, upTo: 3, in: commands) else {
-                return try finish(commands, showing: false) { _ in }
+                return finish(commands)
             }
             let clock = CACurrentMediaTime(), began = returnBegan ?? clock
             returnBegan = began
             let share = min(1, (clock - began) / 0.6)
             if share < 1 {
                 let (from, to) = (film.settling(at: shown ?? present), film.settling(at: present))
-                try finish(commands, showing: true) { texture in
-                    try renderer.show(front, fadingTo: back, by: Float(share), settle: from + (to - from) * Float(share), on: texture, in: commands)
+                let settle = from + (to - from) * Float(share)
+                return try show(settle, commands) { texture in
+                    try renderer.show(front, fadingTo: back, by: Float(share), settle: settle, on: texture, in: commands)
                 }
-                return
             }
             // The commands keep the old canvas until the GPU has finished with it.
             self.front = back
             self.back = nil
             isPresentKept = false
-            try finish(commands, showing: false) { _ in }
+            finish(commands)
             shown = present
             journey = nil
             needsShow = true
@@ -477,9 +494,12 @@ final class CanvasSurfaceView: UIView {
         let settle = film.settling(at: progress)
         // Looking back a step appears at once, without the strokes in between.
         let hasNews = !isRewinding && (needsShow || front.position != before || settle != shownSettle)
-        try finish(commands, showing: hasNews) { texture in
-            try renderer.show(front, settle: settle, on: texture, in: commands)
-            shownSettle = settle
+        if hasNews {
+            try show(settle, isWhole: isThere, commands) { texture in
+                try renderer.show(front, settle: settle, on: texture, in: commands)
+            }
+        } else {
+            finish(commands)
         }
         guard isThere, journey == nil, !needsShow else { return }
         if scene.peek != nil || scene.session.isPaused || progress >= 1 { return sleep(for: .infinity) }
@@ -529,7 +549,7 @@ final class CanvasSurfaceView: UIView {
                 self.blend = (0, clock)
                 shownSettle = film.settling(at: progress)
             }
-            return try finish(commands, showing: false) { _ in }
+            return finish(commands)
         }
 
         // Where the fade is going: into this passage, or out of an older one.
@@ -548,12 +568,12 @@ final class CanvasSurfaceView: UIView {
                 // The canvas that faded in is the one to go on from.
                 swap(&self.front, &self.back)
                 self.blend = (0, clock)
-                return try finish(commands, showing: false) { _ in }
+                return finish(commands)
             }
             // The back is hidden now. It becomes the start of this passage, or its end.
             try renderer.paint(back, to: front.position == first ? last : first, upTo: 3, in: commands)
             self.blend = (0, clock)
-            return try finish(commands, showing: false) { _ in }
+            return finish(commands)
         }
 
         // No fade is ever faster than a second and a half, whatever was asked for.
@@ -562,8 +582,7 @@ final class CanvasSurfaceView: UIView {
         let settleGoal = film.settling(at: progress)
         let settle = approach(settleGoal, from: shownSettle, by: Float(most))
         self.blend = (share, clock)
-        shownSettle = settle
-        try finish(commands, showing: true) { texture in
+        try show(settle, isWhole: isHere && share == goal, commands) { texture in
             try renderer.show(front, fadingTo: back, by: Float(share), settle: settle, on: texture, in: commands)
         }
         guard isHere, share == goal, settle == settleGoal, !needsShow else { return }
@@ -571,26 +590,36 @@ final class CanvasSurfaceView: UIView {
         sleep(for: isStill ? .infinity : max(0.13, min(1, (passage.upperBound - passage.lowerBound) * length / 200)))
     }
 
-    private func finish(_ commands: any MTLCommandBuffer, showing: Bool, _ encode: (any MTLTexture) throws -> Void) throws {
-        var shown: CanvasShowing?
-        if showing {
-            if let drawable = (layer as? CAMetalLayer)?.nextDrawable() {
-                try encode(drawable.texture)
-                commands.present(drawable)
-                needsShow = false
-                shown = shownSettle >= 1 ? .finished : .painting
-            } else {
-                needsShow = true
-            }
+    /// Puts a picture on the screen. It is a finished one only if the paint has settled in
+    /// what is really drawn, and nothing is still being painted or fading.
+    private func show(_ settle: Float, isWhole: Bool = true, _ commands: any MTLCommandBuffer, _ encode: (any MTLTexture) throws -> Void) throws {
+        shownSettle = settle
+        guard let drawable = (layer as? CAMetalLayer)?.nextDrawable() else {
+            needsShow = true
+            guard display.mayMiss(at: CACurrentMediaTime()) else { throw CanvasMaterials.Failure.unavailable }
+            return finish(commands)
         }
+        try encode(drawable.texture)
+        display.found()
+        needsShow = false
+        newest += 1
+        let isFinished = isWhole && settle >= 1
+        whenPresented(drawable, by: commands) { [weak self, newest] isSeen in
+            Task { @MainActor [weak self] in self?.presented(newest, isFinished: isFinished, isSeen) }
+        }
+        commands.present(drawable)
+        finish(commands, showing: isFinished ? .finished : .painting)
+    }
+
+    private func finish(_ commands: any MTLCommandBuffer, showing: CanvasShowing? = nil) {
         framesInFlight += 1
-        whenCompleted(commands) { [weak self, shown] isDone in
-            Task { @MainActor [weak self] in self?.completed(shown, isDone) }
+        whenCompleted(commands) { [weak self] isDone in
+            Task { @MainActor [weak self] in self?.completed(showing, isDone) }
         }
         commands.commit()
     }
 
-    private func completed(_ shown: CanvasShowing?, _ isDone: Bool) {
+    private func completed(_ drawn: CanvasShowing?, _ isDone: Bool) {
         framesInFlight -= 1
         guard window != nil else { return }
         guard isDone else {
@@ -601,8 +630,25 @@ final class CanvasSurfaceView: UIView {
             setNeedsLayout()
             return
         }
-        guard let shown, shown != showing else { return }
-        showing = shown
-        onShow(shown)
+        // The display may have been quicker to say so.
+        guard let drawn, !(drawn == .finished && showing == .seen) else { return }
+        report(drawn)
+    }
+
+    /// The canvas sleeps after its last picture, so one that was dropped has to be drawn again.
+    private func presented(_ picture: Int, isFinished: Bool, _ isSeen: Bool) {
+        guard window != nil, picture == newest else { return }
+        if isSeen {
+            display.showed()
+            if isFinished { report(.seen) }
+        } else if display.mayRepeat() {
+            wake()
+        }
+    }
+
+    private func report(_ new: CanvasShowing) {
+        guard new != showing else { return }
+        showing = new
+        onShow(new)
     }
 }

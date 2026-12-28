@@ -161,6 +161,35 @@ struct PurchaseFlowTests {
         #expect(!session.keepsAwake && session.timer.run == nil)
     }
 
+    @Test func aRefundLetsThePaintingOnScreenFinish() async throws {
+        let store = TestLifetimeStore()
+        store.access = .unlocked
+        let manager = PurchaseManager(store: store)
+        await manager.prepare()
+        let session = GallerySession(purchases: manager)
+        let work = try #require(StrokeFilm.paintings.first { $0.id != session.freePainting.id })
+        let saved = CanvasEasel.shared.session
+        defer { CanvasEasel.shared.put(saved) }
+        session.timer.next = .short
+        session.present(.canvas(nil))
+        // What the chooser does when a painting begins.
+        CanvasEasel.shared.put(CanvasSession(paintingID: work.id, start: Date(), finish: Date() + 3600))
+        session.present(.canvas(work))
+        session.canvasIs(.painting)
+        let run = try #require(session.timer.run)
+        store.continuation.yield(.locked)
+        for _ in 0..<100 where manager.isUnlocked { await Task.yield() }
+        #expect(!manager.isUnlocked)
+        session.reconcileAccess()
+        #expect(session.selection == .canvas(work) && !session.isStorePresented && session.timer.run == run)
+        session.canvasIs(.paused)
+        session.reconcileAccess()
+        #expect(session.selection == .canvas(work) && session.timer.run == run)
+        // Choosing another one needs the pass again.
+        session.present(.canvas(nil))
+        #expect(session.selection == nil && session.isStorePresented)
+    }
+
     @Test func cancellingDoesNotUnlockOrShowAnError() async {
         let store = TestLifetimeStore()
         store.result = .cancelled
