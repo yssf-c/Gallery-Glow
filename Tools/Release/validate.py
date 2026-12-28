@@ -167,6 +167,17 @@ for path in screens:
 
 # tvOS requires opaque backgrounds and banners, but genuine alpha in depth layers.
 brand = ROOT / 'Gallery Glow/Assets.xcassets/App Icon & Top Shelf Image.brandassets'
+for folder in ('Top Shelf Image', 'Top Shelf Image Wide'):
+    directory = brand / (folder + '.imageset')
+    images = json.loads((directory / 'Contents.json').read_text())['images']
+    width = 2320 if folder.endswith('Wide') else 1920
+    if sorted(entry['scale'] for entry in images) != ['1x', '2x']:
+        errors.append(f'{folder}: expected 1x and 2x banners')
+    for entry in images:
+        path = directory / entry['filename']
+        scale = int(entry['scale'][0])
+        if not path.exists() or jpeg_info(path) != (width * scale, 720 * scale, False):
+            errors.append(f'Missing or incorrect opaque banner: {path.name}')
 for path in brand.rglob('*.png'):
     match = re.search(r'(\d+)x(\d+)(?:@(\d)x)?\.png$', path.name)
     if not match:

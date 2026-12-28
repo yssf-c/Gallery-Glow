@@ -337,7 +337,9 @@ def main():
     def save(image, size, path):
         path.parent.mkdir(parents=True, exist_ok=True)
         image = image if image.size == size else image.resize(size, Image.LANCZOS)
-        writes.append(writer.submit(image.save, path, optimize=True))
+        # Opaque banners have fine colored lettering. Keep full chroma resolution.
+        options = dict(quality=96 if path.stem.endswith('@1x') else 95, subsampling=0) if path.suffix == '.jpg' else {}
+        writes.append(writer.submit(image.save, path, optimize=True, **options))
 
     with ProcessPoolExecutor(min(6, os.cpu_count() or 1)) as pool:
         painted = dict(pool.map(paint, [(scene, layer) for scene in SCENES for layer in LAYERS]))
@@ -358,9 +360,9 @@ def main():
     middle = banner.crop((200 * SCALE, 0, 2120 * SCALE, 720 * SCALE))
     for scale in (1, 2):
         save(banner, (2320 * scale, 720 * scale),
-             brand / 'Top Shelf Image Wide.imageset' / f'top-shelf-wide-2320x720@{scale}x.png')
+             brand / 'Top Shelf Image Wide.imageset' / f'top-shelf-wide-2320x720@{scale}x.jpg')
         save(middle, (1920 * scale, 720 * scale),
-             brand / 'Top Shelf Image.imageset' / f'top-shelf-1920x720@{scale}x.png')
+             brand / 'Top Shelf Image.imageset' / f'top-shelf-1920x720@{scale}x.jpg')
     if 'OUT' not in os.environ:
         save(flat, (1280, 768), SOURCE / 'icon-tvos.png')
         save(square, (1024, 1024), SOURCE / 'icon-square.png')
