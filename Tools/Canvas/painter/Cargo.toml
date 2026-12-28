@@ -1,0 +1,16 @@
+[package]
+name = "painter"
+version = "0.1.0"
+edition = "2021"
+description = "Turns a finished painting into an ordered list of brush strokes for Gallery Glow"
+publish = false
+
+[dependencies]
+image = { version = "0.25", default-features = false, features = ["jpeg", "png"] }
+rayon = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+debug = false
+opt-level = 3

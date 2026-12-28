@@ -1,0 +1,23 @@
+{
+  "block": {"share": 0.15, "brushes": [
+    {"kind": 2, "hw": 118, "long": [4, 8.5], "opacity": 0.84, "load": 0.66, "dry": 0.45, "truth": 0, "soft": 0.12, "relief": 0.3, "worth": 0.0013, "spacing": 0.95, "loaded": 0.55, "pickup": 0.22, "group": 9, "broken": 0.06},
+    {"kind": 2, "hw": 72, "long": [4, 8.5], "opacity": 0.84, "load": 0.62, "dry": 0.45, "truth": 0, "soft": 0.12, "relief": 0.3, "worth": 0.003, "spacing": 0.95, "loaded": 0.55, "pickup": 0.22, "group": 9, "broken": 0.06}]},
+  "passage": {"share": 0.53, "brushes": [
+    {"kind": 3, "hw": 48, "long": [4.5, 10], "opacity": 0.84, "load": 0.76, "dry": 0.4, "truth": 0, "soft": 0.08, "relief": 0.5, "worth": 0.0006, "spacing": 0.95, "loaded": 0.42, "pickup": 0.2, "group": 14, "broken": 0.055},
+    {"kind": 3, "hw": 33, "long": [4.5, 10], "opacity": 0.84, "load": 0.76, "dry": 0.4, "truth": 0, "soft": 0.08, "relief": 0.5, "worth": 0.0006, "spacing": 0.95, "loaded": 0.42, "pickup": 0.2, "group": 14, "broken": 0.05},
+    {"kind": 4, "hw": 23, "long": [5, 12], "opacity": 0.86, "load": 0.82, "dry": 0.35, "truth": 0.22, "soft": 0.08, "relief": 0.6, "worth": 0.00038, "spacing": 1.0, "loaded": 0.3, "pickup": 0.16, "group": 16, "broken": 0.034},
+    {"kind": 4, "hw": 15, "long": [5, 12], "opacity": 0.86, "load": 0.84, "dry": 0.35, "truth": 0.35, "soft": 0.08, "relief": 0.6, "worth": 0.00034, "spacing": 1.0, "loaded": 0.3, "pickup": 0.16, "group": 16, "broken": 0.026},
+    {"kind": 6, "hw": 11.5, "long": [5, 13], "opacity": 0.9, "load": 0.92, "dry": 0.26, "truth": 0.72, "soft": 0.16, "relief": 0.6, "worth": 0.00024, "spacing": 1.15, "loaded": 0.12, "pickup": 0.06, "group": 20, "broken": 0.012},
+    {"kind": 6, "hw": 30, "long": [5, 11], "opacity": 0.8, "load": 0.9, "dry": 0.3, "truth": 0.8, "soft": 0.4, "relief": 0.4, "worth": 0.0006, "spacing": 1.25, "loaded": 0.1, "pickup": 0, "group": 14, "broken": 0.006, "cover": true}]},
+  "object": {"share": 0.115, "brushes": [
+    {"kind": 5, "hw": 40, "long": [3.5, 9], "opacity": 0.88, "load": 0.86, "dry": 0.3, "truth": 0, "soft": 0.14, "relief": 0.35, "worth": 0.0008, "spacing": 0.95, "loaded": 0.25, "pickup": 0.12, "group": 12, "broken": 0.03},
+    {"kind": 5, "hw": 21, "long": [4, 10], "opacity": 0.88, "load": 0.86, "dry": 0.3, "truth": 0.2, "soft": 0.14, "relief": 0.35, "worth": 0.0003, "spacing": 0.95, "loaded": 0.25, "pickup": 0.12, "group": 12, "broken": 0.02},
+    {"kind": 5, "hw": 11, "long": [4, 11], "opacity": 0.9, "load": 0.92, "dry": 0.26, "truth": 0.55, "soft": 0.16, "relief": 0.35, "worth": 0.0003, "spacing": 1.1, "loaded": 0.12, "pickup": 0.06, "group": 12, "broken": 0.012},
+    {"kind": 5, "hw": 6, "long": [4, 11], "opacity": 0.94, "load": 0.96, "dry": 0.2, "truth": 0.75, "soft": 0.14, "relief": 0.35, "worth": 0.0003, "spacing": 1.5, "loaded": 0.05, "pickup": 0.03, "group": 12, "broken": 0.006}]},
+  "whole": [{"share": 0.02, "brushes": [
+    {"kind": 6, "hw": 11.5, "long": [5, 13], "opacity": 0.9, "load": 0.92, "dry": 0.26, "truth": 0.72, "soft": 0.16, "relief": 0.6, "worth": 0.00024, "spacing": 1.15, "loaded": 0.12, "pickup": 0.06, "group": 20, "broken": 0.012}]}, {"share": 0.05, "brushes": [
+    {"kind": 6, "hw": 6.2, "long": [5, 13], "opacity": 0.94, "load": 0.96, "dry": 0.2, "truth": 0.92, "soft": 0.14, "relief": 0.6, "worth": 0.00024, "spacing": 1.7, "loaded": 0.05, "pickup": 0.03, "group": 22, "broken": 0.006}]}, {"share": 0.03, "brushes": [
+    {"kind": 6, "hw": 21, "long": [5, 11], "opacity": 0.9, "load": 0.9, "dry": 0.3, "truth": 0.95, "soft": 0.4, "relief": 0.4, "worth": 0.0006, "spacing": 1.25, "loaded": 0.1, "pickup": 0, "group": 14, "broken": 0.006, "cover": true}]}],
+  "accent": {"share": 0.055, "brushes": [
+    {"kind": 7, "hw": 8.5, "long": [3, 10], "opacity": 0.96, "load": 1, "dry": 0.2, "truth": 0.8, "soft": 0.14, "relief": 0.75, "worth": 0.0005, "spacing": 1.2, "loaded": 0.05, "pickup": 0.03, "group": 9, "broken": 0.006},
+    {"kind": 7, "hw": 5, "long": [3, 10], "opacity": 0.96, "load": 1, "dry": 0.2, "truth": 0.8, "soft": 0.14, "relief": 0.75, "worth": 0.0005, "spacing": 1.2, "loaded": 0.05, "pickup": 0.03, "group": 9, "broken": 0.006}]}}
