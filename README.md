@@ -70,6 +70,20 @@ Eight of the details can be [played on the website](docs/where.html) with a mous
 or a keyboard, or printed for the table. See [Tools/Where](Tools/Where/README.md) to
 add a case, or to pack the whole casebook as one file that works offline.
 
+## Blank Canvas
+
+Choose a painting and when it should be finished: in an hour, this evening, at a time
+you pick, or by the end of the day. The screen starts as a bare canvas and fills in
+stroke by stroke until the last ones settle into the artwork itself. The clock decides
+where the painting is, so you can leave, watch something else and come back.
+
+Right looks ahead and Left comes back. Play/Pause pauses, and the finish moves with it.
+Down can finish the painting right away. With Reduce Motion, whole passages fade in
+slowly instead. When today’s painting is one of the six, it is free; the rest are part
+of the Lifetime pass. The order of the strokes is imagined, not a record of how the
+artist worked. See [Tools/Canvas](Tools/Canvas/README.md) to paint another one or to
+watch it in a browser.
+
 ## Viewing a painting
 
 Press Right for Live or Left for Original. The viewer remembers the mode.

@@ -10,6 +10,8 @@ final class GallerySession {
         case gradient(GradientPalette)
         case exhibition(Exhibition)
         case casebook(Casebook)
+        /// The painting on the easel or the only one offered. Nil offers all of them.
+        case canvas(Painting?)
 
         var id: String {
             switch self {
@@ -17,6 +19,7 @@ final class GallerySession {
             case .exhibition(let show): "exhibition/\(show.id)"
             case .gradient(let palette): "gradient/\(palette.id)"
             case .casebook(let casebook): "casebook/\(casebook.id)"
+            case .canvas(let painting): "canvas/\(painting?.id ?? "")"
             }
         }
     }
@@ -60,6 +63,9 @@ final class GallerySession {
         case .painting(let painting): painting.id == freePainting.id
         // Today's detail shows one painting full screen, the one that is free.
         case .casebook(let casebook): casebook.onlyPainting == freePainting.id
+        // A painting begun while it was free may be finished after midnight.
+        case .canvas(let painting):
+            painting != nil && (painting?.id == freePainting.id || painting?.id == CanvasEasel.shared.session?.paintingID)
         case .exhibition, .gradient: false
         }
     }
@@ -121,7 +127,7 @@ final class GallerySession {
             switch selection {
             // A looping exhibition mustn't displace ten individually chosen
             // works, or change the shared App Group schema used by Top Shelf.
-            case .exhibition, .casebook: break
+            case .exhibition, .casebook, .canvas: break
             case .painting(let painting): RecentlyUsedManager.shared.addPainting(painting)
             case .gradient(let palette):
                 RecentlyUsedManager.shared.addGradient(palette: palette.rawValue,
@@ -175,6 +181,9 @@ final class GallerySession {
             return GradientPalette(rawValue: identifier).map(Selection.gradient)
         case "casebook":
             return [Casebook.today(), Casebook.all].compactMap { $0 }.first { $0.id == identifier }.map(Selection.casebook)
+        case "canvas":
+            if identifier.isEmpty { return .canvas(nil) }
+            return StrokeFilm.paintings.first { $0.id == identifier }.map { .canvas($0) }
         default: return nil
         }
     }
@@ -189,6 +198,7 @@ struct ScreensaverPresentation: View {
         case .exhibition(let show): ExhibitionView(exhibition: show)
         case .gradient(let palette): GradientScreensaverView(palette: palette)
         case .casebook(let casebook): MysteryView(casebook: casebook)
+        case .canvas(let painting): BlankCanvasView(painting: painting)
         }
     }
 }

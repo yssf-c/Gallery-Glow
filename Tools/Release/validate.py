@@ -109,6 +109,19 @@ cases = json.loads((ROOT / 'Gallery Glow/Cases.json').read_text())['cases']
 if {p.name for p in (ROOT / 'Gallery Glow/Clues').glob('*.jpg')} != {f"Clue-{c['id']}.jpg" for c in cases}:
     errors.append('Check the mystery crops with Tools/Art/clues.py')
 
+# Each Blank Canvas painting has its strokes and a preview, made by Tools/Canvas/paint.sh.
+canvases = ROOT / 'Gallery Glow/Canvases'
+offered = re.search(r'static let paintings: \[Painting\] = \[(.*?)\]', (ROOT / 'Gallery Glow/StrokeFilm.swift').read_text(), re.S)
+offered = re.findall(r'"([^"]+)"', offered[1]) if offered else []
+if not offered or not set(offered) <= {name for name, *_ in paintings}:
+    errors.append('Blank Canvas offers a painting that is not in the catalog')
+if {p.name for p in canvases.iterdir()} != {'Canvas_Brush.bin'} | {
+        f'Canvas_{name.replace("/", "_")}.{kind}' for name in offered for kind in ['bin', 'jpg']}:
+    errors.append('Check the stroke files with Tools/Canvas/paint.sh')
+for path in canvases.glob('*.bin'):
+    if path.name != 'Canvas_Brush.bin' and (path.read_bytes()[:4] != b'GGBC' or path.stat().st_size > 4_000_000):
+        errors.append(f'{path.name}: not a stroke file, or too large')
+
 # The color atlas is generated from the catalog, its palettes and the images in
 # docs/anatomy.html. Node is on the CI runner; without it, say what was skipped.
 if shutil.which('node'):

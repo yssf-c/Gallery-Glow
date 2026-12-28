@@ -98,6 +98,31 @@ struct PurchaseFlowTests {
         #expect(GallerySession.selection(kind: "casebook", identifier: "unknown") == nil)
     }
 
+    @Test func onlyTodaysPaintingCanBePaintedForFree() async throws {
+        let store = TestLifetimeStore()
+        let manager = PurchaseManager(store: store)
+        await manager.prepare()
+        let monet = try #require(PaintingData.shared.painting(named: "Monet/Cliffs_at_Pourville"))
+        // Find a day on which it is free, and one on which it isn't.
+        let days = (0..<200).map { Date(timeIntervalSinceReferenceDate: 800_000_000 + Double($0) * 86_400) }
+        let free = try #require(days.first { PaintingData.shared.paintingOfTheDay(on: $0) == monet })
+        let other = try #require(days.first { PaintingData.shared.paintingOfTheDay(on: $0) != monet })
+
+        let session = GallerySession(purchases: manager, now: { free })
+        session.open(URL(string: "galleryglow://canvas/Monet/Cliffs_at_Pourville")!)
+        #expect(session.selection == .canvas(monet))
+        session.present(.canvas(nil))
+        #expect(session.selection == nil && session.isStorePresented)
+
+        let later = GallerySession(purchases: manager, now: { other })
+        later.open(URL(string: "galleryglow://canvas")!)
+        #expect(later.isStorePresented && later.pendingSelection == .canvas(nil))
+        await manager.purchase()
+        later.reconcileAccess()
+        #expect(later.selection == .canvas(nil))
+        #expect(GallerySession.selection(kind: "canvas", identifier: "Hopper/Nighthawks") == nil)
+    }
+
     @Test func cancellingDoesNotUnlockOrShowAnError() async {
         let store = TestLifetimeStore()
         store.result = .cancelled
