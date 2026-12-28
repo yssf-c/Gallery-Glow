@@ -3,7 +3,7 @@ export const FLOATS = 28;
 const UNITS = 3840, TICKS = 4_000_000;
 /** The most whole strokes in one draw. */
 const STROKES = 4096;
-const text = new TextDecoder();
+const text = new TextDecoder('utf-8', { fatal: true });
 
 export function crc32(bytes) {
   const table = crc32.table ??= Uint32Array.from({ length: 256 }, (_, n) => {
@@ -17,7 +17,7 @@ export function crc32(bytes) {
 
 export function decode(buffer) {
   const view = new DataView(buffer), bytes = new Uint8Array(buffer);
-  if (bytes.length < 20 || text.decode(bytes.subarray(0, 4)) !== 'GGBC') throw new Error('This is not a stroke file.');
+  if (bytes.length < 20 || String.fromCharCode(...bytes.subarray(0, 4)) !== 'GGBC') throw new Error('This is not a stroke file.');
   if (view.getUint16(4, true) !== 1) throw new Error(`Unknown version ${view.getUint16(4, true)}.`);
   const stride = view.getUint16(6, true), count = view.getUint32(8, true), head = view.getUint32(12, true);
   // Nothing is allocated for a file that could not hold what it promises.
@@ -29,15 +29,17 @@ export function decode(buffer) {
   const id = word();
   const frame = [0, 4, 8, 12].map(i => view.getFloat32(at + i, true));
   const settle = view.getFloat32(at + 16, true);
+  const [fx, fy, fw, fh] = frame;
+  if (!(fx >= 0 && fy >= 0 && fw > 0 && fh > 0 && fx + fw <= 1.0001 && fy + fh <= 1.0001 && settle > 0.5 && settle < 1)) throw new Error('The stroke file is damaged.');
   const chapters = Array.from({ length: bytes[at + 20] });
   at += 21;
   for (let i = 0; i < chapters.length; i++) {
     const stage = bytes[at], first = view.getUint32(at + 1, true);
     at += 5;
-    if (stage > 7 || first >= count) throw new Error('The stroke file is damaged.');
+    if (stage > 7 || first >= count || first < (chapters[i - 1]?.first ?? 0)) throw new Error('The stroke file is damaged.');
     chapters[i] = { stage, first, subject: word() };
   }
-  if (chapters[0]?.first !== 0) throw new Error('The stroke file is damaged.');
+  if (chapters[0]?.first !== 0 || at > 16 + head) throw new Error('The stroke file is damaged.');
   const values = new Float32Array(count * FLOATS), starts = new Float64Array(count), ends = new Float64Array(count), coverage = new Float64Array(count + 1);
   let ticks = 0;
   for (let i = 0; i < count; i++) {
@@ -47,6 +49,7 @@ export function decode(buffer) {
     const x = place(0), y = place(2);
     values.set([x, y, x + reach(4), y + reach(6), x + reach(8), y + reach(10), x + reach(12), y + reach(14)], v);
     const width = view.getUint16(o + 16, true) / 65535 / 8 * UNITS;
+    if (!width) throw new Error('The stroke file is damaged.');
     let length = 0, px = x, py = y;
     for (let k = 1; k <= 24; k++) {
       const t = k / 24, u = 1 - t, [a, b, c, d] = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t];
@@ -61,6 +64,7 @@ export function decode(buffer) {
     ends[i] = (ticks += view.getUint16(o + 34, true)) / TICKS * settle;
     coverage[i + 1] = coverage[i] + 2 * width * (length + 2 * width) / (3840 * 2160);
   }
+  if (ticks !== TICKS) throw new Error('The stroke file is damaged.');
   for (const c of chapters) c.start = starts[c.first];
   return { id, frame, settle, chapters, count, values, starts, ends, coverage, bytes: bytes.length };
 }

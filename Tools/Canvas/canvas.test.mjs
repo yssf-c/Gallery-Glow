@@ -57,6 +57,18 @@ test('damage is noticed', async () => {
   }
 });
 
+test('a film the app would refuse is refused here', async () => {
+  const film = await load(names[0]), head = 16 + new DataView(film).getUint32(12, true), id = 17 + new Uint8Array(film)[16];
+  const damage = [v => v.setUint8(17, 0xFF), v => v.setFloat32(id, NaN, true), v => v.setUint16(head + 16, 0, true),
+    v => v.setUint16(head + 32, v.getUint16(head + 32, true) + 1, true), v => v.setUint32(id + 22, 1, true)];
+  for (const change of damage) {
+    const copy = film.slice(0), view = new DataView(copy);
+    change(view);
+    view.setUint32(copy.byteLength - 4, crc32(new Uint8Array(copy, 0, copy.byteLength - 4)), true);
+    assert.throws(() => decode(copy));
+  }
+});
+
 test('a change of pace keeps the paint', () => {
   const at = (stroke, part = 0) => ({ stroke, part });
   assert.deepEqual(keeping(at(11, .9), at(12, .3)), at(12, .3));
