@@ -44,7 +44,7 @@ pub fn encode(film: &Film) -> Vec<u8> {
     text(&mut head, &film.id);
     for v in film.frame { head.extend(v.to_le_bytes()); }
     head.extend(film.settle.to_le_bytes());
-    head.push(film.chapters.len() as u8);
+    head.push(u8::try_from(film.chapters.len()).expect("at most 255 chapters"));
     for c in &film.chapters {
         head.push(c.kind);
         head.extend(c.first.to_le_bytes());

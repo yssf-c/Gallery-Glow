@@ -242,6 +242,46 @@ pub fn paint_behind(p: &Picture, mask: &[bool], region: &[u8]) -> Picture {
     out
 }
 
+/// As `paint_behind`, with the texture of the place carried on as well, so that brushwork
+/// behind a figure looks like the brushwork next to it.
+pub fn continue_behind(p: &Picture, mask: &[bool], region: &[u8]) -> Picture {
+    let (w, h) = (p.w as isize, p.h as isize);
+    let smooth = paint_behind(p, mask, region);
+    let broad = smooth.blur(16.0);
+    let mut out = smooth.clone();
+    let near = grow(mask, p.w, p.h, 12.0);
+    const PATCH: (isize, isize) = (104, 56);
+    for by in (0..h).step_by(PATCH.1 as usize) { for bx in (0..w).step_by(PATCH.0 as usize) {
+        let inside: Vec<(isize, isize)> = (by..(by + PATCH.1).min(h)).flat_map(|y| (bx..(bx + PATCH.0).min(w)).map(move |x| (x, y)))
+            .filter(|(x, y)| mask[(y * w + x) as usize]).collect();
+        if inside.is_empty() { continue; }
+        let source = |x: isize, y: isize, (a, b): (isize, isize)| {
+            let (u, v) = (x + a, y + b);
+            if u < 0 || v < 0 || u >= w || v >= h { return None; }
+            let j = (v * w + u) as usize;
+            (!near[j] && region[j] == region[(y * w + x) as usize]).then_some(j)
+        };
+        // A whole patch borrows from one place, mostly from the side. Were every point to
+        // look for its own, the nearest strip would repeat like a fence.
+        let turn = ((bx * 7919 + by * 104_729) % 97) as f32 / 97.0;
+        let mut best = (0usize, (0isize, 0isize));
+        'search: for n in 0..34 { for sign in if turn < 0.5 { [1, -1] } else { [-1, 1] } { for dy in [0isize, 11, -11, 27, -27] {
+            let shift = (sign * (52 + (turn * 71.0) as isize + n * 43), dy);
+            let found = inside.iter().step_by(23).filter(|(x, y)| source(*x, *y, shift).is_some()).count() * 23;
+            if found > best.0 { best = (found, shift); }
+            if found * 10 >= inside.len() * 9 { break 'search; }
+        } } }
+        for (x, y) in &inside {
+            let i = (y * w + x) as usize;
+            // Brushwork only, never the things that happen to be there.
+            if let Some(j) = source(*x, *y, best.1) { for k in 0..3 {
+                out.px[i][k] = (smooth.px[i][k] + (p.px[j][k] - broad.px[j][k]).clamp(-0.07, 0.07)).clamp(0.0, 1.0);
+            } }
+        }
+    } }
+    out
+}
+
 pub fn grow(mask: &[bool], w: usize, h: usize, radius: f32) -> Vec<bool> {
     let r = radius.ceil() as isize;
     let mut out = mask.to_vec();

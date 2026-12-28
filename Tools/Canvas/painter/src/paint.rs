@@ -1,4 +1,5 @@
 //! Plans a painting: what to paint next, with which brush, and in what color.
+use crate::begin::{edges, Coat, Line};
 use crate::brush::*;
 use crate::format::{Chapter, Film};
 use crate::picture::*;
@@ -8,9 +9,9 @@ use serde::Deserialize;
 /// Working size. Strokes are stored in units, so this only limits the finest detail.
 pub const W: usize = 1920;
 pub const H: usize = 1080;
-const Z: f32 = W as f32 / UNITS;
+pub const Z: f32 = W as f32 / UNITS;
 
-fn one() -> f32 { 1.0 }
+pub fn one() -> f32 { 1.0 }
 fn follow() -> f32 { 0.75 }
 fn fine() -> f32 { 1.0 }
 
@@ -25,9 +26,9 @@ pub struct Passage {
     /// How different from its surroundings an object's pixels are.
     #[serde(default)]
     pub apart: Option<f32>,
-    /// Lines of the underdrawing, each a single stroke through its points.
+    /// Its lines in the underdrawing.
     #[serde(default)]
-    pub sketch: Vec<Vec<[f32; 2]>>,
+    pub sketch: Vec<Line>,
     /// The way the brush tends to move here, in degrees, and how far the picture overrules it.
     #[serde(default)]
     pub angle: f32,
@@ -44,14 +45,24 @@ pub struct Passage {
     /// Above 1, more small strokes.
     #[serde(default = "fine")]
     pub detail: f32,
+    /// Above 0, leaves and twigs get the finest brush of all.
+    #[serde(default)]
+    pub fine: f32,
 }
 
 #[derive(Deserialize, Clone)]
 pub struct Plan {
     pub id: String,
     pub image: String,
-    pub ground: String,
+    /// How the canvas is toned, coat by coat.
+    pub ground: Vec<Coat>,
     pub line: String,
+    /// The lines that place the big shapes. The passages add their own.
+    #[serde(default)]
+    pub drawing: Vec<Line>,
+    /// Thinned paint over the drawing, to mass the darks.
+    #[serde(default)]
+    pub wash: Vec<Coat>,
     pub passages: Vec<Passage>,
     /// Order in which passages are finished; the listed order if left out.
     #[serde(default)]
@@ -117,32 +128,44 @@ pub struct Recipes {
     passage: Step,
     object: Step,
     whole: Vec<Step>,
+    fine: Step,
     accent: Step,
+    /// Soft, thin strokes in the artwork's own colors, a few rounds of them.
+    glaze: Glaze,
+    /// Stops after the drawing, to judge it.
+    #[serde(default)]
+    pub sketch_only: bool,
 }
+
+#[derive(Deserialize)]
+pub struct Glaze { share: f32, hw: f32, long: f32, opacity: Vec<f32>, settle: f32 }
 
 const GROUND: u8 = 0;
 const DRAWING: u8 = 1;
 // Then 2 first layer, 3 building up, 4 shaping, 5 objects, 6 going over, 7 accents: see recipes.json.
 
-struct Studio {
+pub(crate) struct Studio {
     tiles: Tiles,
     art: Picture,
     full: Picture,
     /// Which region each pixel belongs to, and which later object covers it (255: none).
     region: Vec<u8>,
     object: Vec<u8>,
+    /// The part of each object that is surely the object, without a rim of background.
+    core: Vec<u8>,
     accent: Vec<bool>,
     canvas: Canvas,
     film: Film,
-    rng: Rng,
-    line: [f32; 3],
+    pub(crate) rng: Rng,
+    pub(crate) line: [f32; 3],
+    /// How much of the picture each stroke changes, to pace the evening.
+    seen: Vec<f32>,
     /// Blurred views and directions, which neighboring passages share.
     views: Vec<(usize, u32, std::sync::Arc<(Picture, Vec<[f32; 3]>)>)>,
     targets: usize,
 }
 
 struct Target {
-    id: usize,
     picture: Picture,
     /// Pixels where the artwork shows something that has not been painted yet.
     hidden: Vec<Veil>,
@@ -153,6 +176,20 @@ enum Veil { None, Accent, Object }
 
 #[derive(Clone)]
 struct Candidate { k: Stroke, color: [f32; 3], at: [f32; 2] }
+
+/// What a passage is painted from. Where the brush may run under something that comes
+/// later, the passage's own colors go on, so it neither bends around the other shape
+/// nor picks up its color.
+struct Study {
+    /// Views of the picture are kept as long as this stays the same.
+    id: usize,
+    /// Mine, or still to come.
+    zone: Vec<bool>,
+    own: Picture,
+    flow: Picture,
+}
+
+pub(crate) fn place(p: [f32; 2]) -> Option<usize> { px(p) }
 
 fn px(p: [f32; 2]) -> Option<usize> {
     let (x, y) = (p[0] * Z, p[1] * Z);
@@ -175,7 +212,7 @@ fn footprint(k: &Stroke, out: &mut Vec<([f32; 2], f32)>) {
     }
 }
 
-fn curve(points: &[[f32; 2]]) -> [[f32; 2]; 4] {
+pub(crate) fn curve(points: &[[f32; 2]]) -> [[f32; 2]; 4] {
     let mut total = vec![0.0];
     for w in points.windows(2) { total.push(total.last().unwrap() + ((w[1][0] - w[0][0]).powi(2) + (w[1][1] - w[0][1]).powi(2)).sqrt()); }
     let len = *total.last().unwrap();
@@ -195,14 +232,27 @@ fn curve(points: &[[f32; 2]]) -> [[f32; 2]; 4] {
 }
 
 impl Studio {
-    fn sink(&mut self, k: Stroke) {
+    pub(crate) fn sink(&mut self, k: Stroke) {
         let art = &self.art;
         let z = art.w as f32 / UNITS;
+        let ends = |axis: usize, most: usize| {
+            let (low, high) = k.p.iter().map(|p| p[axis]).fold((f32::MAX, f32::MIN), |(a, b), v| (a.min(v), b.max(v)));
+            ((((low - k.hw * 1.6) * Z).max(0.0) as usize).min(most), (((high + k.hw * 1.6) * Z).max(0.0) as usize + 1).min(most))
+        };
+        let ((x0, x1), (y0, y1)) = (ends(0, W), ends(1, H));
+        let before: Vec<[f32; 5]> = (y0..y1).flat_map(|y| self.canvas.px[y * W + x0..y * W + x1.max(x0)].iter().copied()).collect();
         self.canvas.draw(&self.tiles, &k, 0.0, 1.1, &|x, y| art.bilinear(x * z, y * z));
+        let mut seen = 0.0;
+        if x1 > x0 { for (n, old) in before.iter().enumerate() {
+            let new = &self.canvas.px[(y0 + n / (x1 - x0)) * W + x0 + n % (x1 - x0)];
+            // From a sofa a faint change does not count, and a strong one only once.
+            seen += ((difference([old[0], old[1], old[2]], [new[0], new[1], new[2]]).sqrt() - 0.012) / 0.05).clamp(0.0, 1.0);
+        } }
+        self.seen.push(seen / (W * H) as f32);
         self.film.strokes.push(k);
     }
 
-    fn chapter(&mut self, kind: u8, name: &str) {
+    pub(crate) fn chapter(&mut self, kind: u8, name: &str) {
         let first = self.film.strokes.len() as u32;
         if let Some(last) = self.film.chapters.last_mut() {
             if last.first == first { last.kind = kind; last.name = name.into(); return; }
@@ -224,20 +274,36 @@ impl Studio {
         }).collect();
         let accent: Vec<bool> = hidden.iter().map(|v| *v == Veil::Accent).collect();
         let object: Vec<bool> = hidden.iter().map(|v| *v == Veil::Object).collect();
+        Target { picture: continue_behind(&paint_out(&self.full, &accent), &object, &self.region), hidden }
+    }
+
+    fn study(&mut self, target: &Target, mine: &dyn Fn(usize) -> bool, later: &dyn Fn(usize) -> bool) -> Study {
+        let other: Vec<bool> = (0..W * H).map(|i| !mine(i)).collect();
+        let zone: Vec<bool> = (0..W * H).map(|i| mine(i) || later(i)).collect();
+        let own = paint_out(&target.picture, &other);
+        let mut flow = target.picture.clone();
+        for i in 0..W * H { if zone[i] { flow.px[i] = own.px[i]; } }
         self.targets += 1;
-        Target { id: self.targets, picture: paint_behind(&paint_out(&self.full, &accent), &object, &self.region), hidden }
+        Study { id: self.targets, zone, own, flow }
+    }
+
+    /// The picture as it is, for work that belongs to no single passage.
+    fn plain(&mut self, target: &Target) -> Study {
+        self.targets += 1;
+        Study { id: self.targets, zone: vec![false; W * H], own: Picture { w: 0, h: 0, px: vec![] }, flow: target.picture.clone() }
     }
 
     /// Color for a stroke, and how much better the canvas gets with it.
-    fn judge(&self, k: &Stroke, want: &Picture, hidden: &[Veil], cover: bool, fixed: Option<([f32; 3], f32)>, points: &mut Vec<([f32; 2], f32)>) -> Option<([f32; 3], f32, f32)> {
+    fn judge(&self, k: &Stroke, want: &Picture, hidden: &[Veil], cover: bool, tight: Option<&(dyn Fn(usize) -> bool + Sync)>, spare: Option<&(dyn Fn(usize) -> bool + Sync)>, fixed: Option<([f32; 3], f32)>, points: &mut Vec<([f32; 2], f32)>) -> Option<([f32; 3], f32, f32)> {
         footprint(k, points);
         let mut sum = [0f32; 3];
-        let (mut n, mut veiled, mut kept, mut outside) = (0f32, 0f32, 0f32, 0f32);
+        let (mut n, mut veiled, mut kept, mut outside, mut loose) = (0f32, 0f32, 0f32, 0f32, 0f32);
         for (p, _) in points.iter() {
             let Some(i) = px(*p) else { outside += 1.0; continue };
             let c = want.px[i];
             for q in 0..3 { sum[q] += c[q]; }
             n += 1.0;
+            if tight.is_some_and(|t| !t(i)) { loose += 1.0; }
             if hidden[i] == Veil::Object { veiled += 1.0; }
             if hidden[i] == Veil::Accent { kept += 1.0; }
         }
@@ -246,8 +312,9 @@ impl Studio {
         if let Some((own, weight)) = fixed { for q in 0..3 { color[q] = mix(color[q], own[q], weight); } }
         // A broad covering stroke must not smear fine work around a light that is still to come.
         if cover && veiled == 0.0 && kept > n * 0.03 { return None; }
-        // Behind something still to come, a painter leaves the first layers as they are.
-        if veiled > n * 0.5 && (cover || k.hw < 34.0) { return None; }
+        if veiled > n * 0.5 && cover { return None; }
+        // A brush for a boat is no wider than the boat.
+        if loose > n * 0.12 { return None; }
         let truth = if veiled + kept > n * 0.03 { 0.0 } else { k.truth };
         let mut gain = 0f32;
         for (p, t) in points.iter() {
@@ -257,7 +324,8 @@ impl Studio {
             let load = k.load * (1.0 - k.dry * t);
             let a = k.opacity * smoothstep(0.15, 0.75, load);
             let after: [f32; 3] = std::array::from_fn(|q| mix(have[q], mix(color[q], self.full.px[i][q], truth), a));
-            let d = difference(have, goal) - difference(after, goal);
+            // What waits its turn next door already has its first layer. Leave it alone.
+            let d = if spare.is_some_and(|s| s(i)) { -difference(have, after) } else { difference(have, goal) - difference(after, goal) };
             gain += if d < 0.0 { d * 1.7 } else { d };
         }
         Some((color, gain / n, truth))
@@ -306,14 +374,19 @@ impl Studio {
     }
 
     /// One session with one kind of brush in one area.
-    fn work(&mut self, r: Recipe, mask: &(dyn Fn(usize) -> bool + Sync), passage: &Passage, target: &Target, name: &str) {
+    fn work(&mut self, r: Recipe, mask: &(dyn Fn(usize) -> bool + Sync), under: f32, study: &Study, passage: &Passage, target: &Target, name: &str) {
         let z = Z;
-        let key = (target.id, (r.hw * 2.0) as u32);
+        let key = (study.id, (r.hw * 2.0) as u32);
         let view = match self.views.iter().find(|v| (v.0, v.1) == key) {
             Some(v) => v.2.clone(),
             None => {
-                let v = std::sync::Arc::new((target.picture.blur(r.hw * z * 0.42), tensor(&target.picture, (r.hw * z * 0.22).clamp(1.0, 7.0), (r.hw * z * 0.9).clamp(3.0, 40.0))));
-                self.views.retain(|v| v.0 == target.id);
+                let mut want = target.picture.blur(r.hw * z * 0.42);
+                if !study.own.px.is_empty() {
+                    let own = study.own.blur(r.hw * z * 0.42);
+                    for i in 0..W * H { if study.zone[i] { want.px[i] = own.px[i]; } }
+                }
+                let v = std::sync::Arc::new((want, tensor(&study.flow, (r.hw * z * 0.22).clamp(1.0, 7.0), (r.hw * z * 0.9).clamp(3.0, 40.0))));
+                self.views.retain(|v| v.0 == study.id);
                 self.views.push((key.0, key.1, v.clone()));
                 v
             }
@@ -341,7 +414,16 @@ impl Studio {
         let (nx, ny) = ((W as f32 / cell) as usize, (H as f32 / cell) as usize);
         let salt = (self.rng.next() * 1e6) as u64;
         // Strokes that take their color from the artwork may cross into the next passage.
-        let over = |i: usize| mask(i) || (r.truth >= 0.5 && [6, 6 * W].iter().any(|d| (i >= *d && mask(i - d)) || (i + d < W * H && mask(i + d))));
+        let reach: Vec<bool> = if under > 0.0 {
+            let mine: Vec<bool> = (0..W * H).map(mask).collect();
+            grow(&mine, W, H, under).iter().zip(&study.zone).map(|(g, z)| *g && *z).collect()
+        } else { vec![] };
+        let tight = passage.object.then_some(mask);
+        // Under what comes later the first layer has to be complete.
+        let begin = |i: usize| mask(i) || (r.kind == 2 && !reach.is_empty() && reach[i]);
+        let waits = |i: usize| study.zone[i] && !mask(i) && !reach.get(i).is_some_and(|r| *r);
+        let spare: Option<&(dyn Fn(usize) -> bool + Sync)> = (r.kind != 2 && !passage.object && !study.own.px.is_empty()).then_some(&waits);
+        let over = |i: usize| mask(i) || (!reach.is_empty() && reach[i]) || (r.truth >= 0.5 && [6, 6 * W].iter().any(|d| (i >= *d && mask(i - d)) || (i + d < W * H && mask(i + d))));
         let me = &*self;
         let mut found: Vec<Candidate> = (0..nx * ny).into_par_iter().filter_map(|n| {
             let (cx, cy) = ((n % nx) as f32 * cell, (n / nx) as f32 * cell);
@@ -352,7 +434,7 @@ impl Studio {
             for _ in 0..7 {
                 let p = [(cx + rng.next() * cell).min(W as f32 - 1.0), (cy + rng.next() * cell).min(H as f32 - 1.0)];
                 let i = p[1] as usize * W + p[0] as usize;
-                if !mask(i) { continue; }
+                if !begin(i) { continue; }
                 let c = &me.canvas.px[i];
                 let e = difference([c[0], c[1], c[2]], want.px[i]);
                 if e > best.0 { best = (e, [p[0] / z, p[1] / z]); }
@@ -381,7 +463,7 @@ impl Studio {
                 };
                 let len = length(&k.p);
                 if len < hw * 1.1 { continue; }
-                let Some((color, gain, truth)) = me.judge(&k, want, &target.hidden, r.cover, None, &mut points) else { continue };
+                let Some((color, gain, truth)) = me.judge(&k, want, &target.hidden, r.cover, tight, spare, None, &mut points) else { continue };
                 if if r.cover { gain < -r.worth } else { gain < r.worth } { continue; }
                 k.truth = truth;
                 let score = if r.cover { gain.max(0.0) + 1e-9 * len * hw } else { gain * (len * hw).powf(0.62) };
@@ -404,7 +486,7 @@ impl Studio {
                 let size = load.len() as f32;
                 for c in load {
                     let mut k = c.k;
-                    let Some((color, gain, truth)) = self.judge(&k, want, &target.hidden, r.cover, Some((pot, r.loaded)), &mut points) else { continue };
+                    let Some((color, gain, truth)) = self.judge(&k, want, &target.hidden, r.cover, tight, spare, Some((pot, r.loaded)), &mut points) else { continue };
                     if if r.cover { gain < -r.worth } else { gain < r.worth * 0.75 } { continue; }
                     if truth < k.truth { k.relief *= 0.35; }
                     k.truth = truth;
@@ -492,139 +574,104 @@ impl Studio {
         groups
     }
 
-    fn ground(&mut self, color: [f32; 3]) {
-        let from = self.film.strokes.len();
-        self.chapter(GROUND, "");
-        for layer in 0..2 {
-            let (columns, rows) = if layer == 0 { (6, 4) } else { (5, 4) };
-            for n in 0..columns * rows {
-                let row = n / columns;
-                let column = if row % 2 == 0 { n % columns } else { columns - 1 - n % columns };
-                let hw = self.rng.between(210.0, 285.0);
-                let x = (column as f32 + 0.5 + self.rng.between(-0.2, 0.2)) * UNITS / columns as f32;
-                let y = (row as f32 + 0.5 + self.rng.between(-0.2, 0.2)) * 2160.0 / rows as f32;
-                let lean = if layer == 0 { -0.28 } else { 0.55 } + self.rng.between(-0.35, 0.35);
-                let half = self.rng.between(430.0, 620.0);
-                let turn = if self.rng.next() < 0.5 { 1.0 } else { -1.0 };
-                let (dx, dy) = (lean.cos() * half * turn, lean.sin() * half * turn);
-                let bow = self.rng.between(-90.0, 90.0);
-                let path = [[x - dx, y - dy], [x - dx * 0.33 - lean.sin() * bow, y - dy * 0.33 + lean.cos() * bow], [x + dx * 0.33 - lean.sin() * bow, y + dy * 0.33 + lean.cos() * bow], [x + dx, y + dy]];
-                let shade = self.rng.between(-0.022, 0.022);
-                let c = color.map(|v| v + shade);
+    /// Lets the picture come into focus a little here and a little there: thin strokes
+    /// in the artwork's own colors, spot by spot, instead of all of it at once at the end.
+    fn glaze(&mut self, g: &Glaze) {
+        let field = tensor(&self.full, 1.5, 9.0);
+        for (round, opacity) in g.opacity.iter().enumerate() {
+            let cell = g.hw * 1.05;
+            let (nx, ny) = ((UNITS / cell) as usize + 1, (2160.0 / cell) as usize + 1);
+            let mut found = vec![];
+            for n in 0..nx * ny {
+                // Strokes are longer than they are wide, so every third place will do.
+                if (n % nx + 2 * (n / nx) + round) % 3 != 0 { continue; }
+                let at = [((n % nx) as f32 + self.rng.between(0.1, 0.9)) * cell, ((n / nx) as f32 + self.rng.between(0.1, 0.9)) * cell];
+                let at = [at[0].min(UNITS - 1.0), at[1].min(2159.0)];
+                let (d, _) = along(field[px(at).unwrap()]);
+                let half = g.hw * g.long * self.rng.between(0.8, 1.2) / 2.0;
+                let hw = g.hw * self.rng.between(0.85, 1.2);
+                let bow = self.rng.between(-0.12, 0.12) * half;
+                let p = [[at[0] - d[0] * half, at[1] - d[1] * half], [at[0] - d[1] * bow, at[1] + d[0] * bow], [at[0] + d[0] * half, at[1] + d[1] * half]];
                 let k = Stroke {
-                    p: curve(&path), hw, taper: [0.95, 0.9], c0: c, c1: c.map(|v| v + 0.02), opacity: if layer == 0 { 0.74 } else { 0.5 },
-                    load: self.rng.between(0.66, 0.84), dry: self.rng.between(0.25, 0.5), truth: 0.0, seed: (self.rng.next() * 256.0) as u8, soft: 0.22, relief: 0.10,
-                    wait: if n == 0 { 3.0 } else { 0.35 }, work: 1.6,
+                    p: curve(&p), hw, taper: [0.8, 0.7], opacity: *opacity, load: 0.98, dry: 0.12, truth: 1.0,
+                    seed: (self.rng.next() * 256.0) as u8, soft: 0.5, relief: 0.0, wait: 0.2, work: 0.35 + 2.0 * half / 1100.0, ..Default::default()
                 };
-                self.sink(k);
+                found.push(Candidate { k, color: self.full.px[px(at).unwrap()], at });
+            }
+            for area in self.areas(&mut found, 30) {
+                self.chapter(6, "");
+                for mut c in area { c.k.c0 = c.color; c.k.c1 = c.color; self.sink(c.k); }
             }
         }
-        self.budget(from, 0.018);
     }
 
-    /// Finds the main contours and draws them the way one finds a composition:
-    /// long lines first, searched for, not quite joined.
-    fn drawing(&mut self, target: &Picture, sketches: &[Vec<[f32; 2]>]) {
-        let from = self.film.strokes.len();
-        let mut lines: Vec<(f32, Vec<[f32; 2]>)> = vec![];
-        let border: Vec<[f32; 1]> = (0..W * H).map(|i| {
-            let (x, y) = (i % W, i / W);
-            [if (x + 1 < W && self.region[i] != self.region[i + 1]) || (y + 1 < H && self.region[i] != self.region[i + W]) { 1.0 } else { 0.0 }]
-        }).collect();
-        let border = blur(&border, W, H, 4.0);
-        {
-            let (picture, sigma) = (target, 6.0);
-            let soft = picture.blur(sigma);
-            let field = tensor(picture, sigma, sigma * 1.6);
-            let strength: Vec<f32> = (0..W * H).into_par_iter().map(|i| {
-                let (x, y) = (i % W, i / W);
-                if x < 6 || y < 6 || x > W - 7 || y > H - 7 { return 0.0; }
-                let g = difference(soft.px[i - 3], soft.px[i + 3]) + difference(soft.px[i - 3 * W], soft.px[i + 3 * W]);
-                                g.sqrt() + border[i][0] * 1.2
-            }).collect();
-            let mut order: Vec<usize> = (0..W * H).filter(|&i| {
-                let s = strength[i];
-                if s < 0.05 { return false; }
-                let (d, _) = along(field[i]);
-                let o = (d[1].round() as isize, -d[0].round() as isize);
-                let j = |m: isize| (i as isize + m * (o.0 + o.1 * W as isize)).clamp(0, (W * H) as isize - 1) as usize;
-                s >= strength[j(1)] && s >= strength[j(-1)]
-            }).collect();
-            order.sort_by(|a, b| strength[*b].total_cmp(&strength[*a]));
-            let mut used = vec![false; W * H];
-            let apart = 9isize;
-            for seed in order {
-                if used[seed] { continue; }
-                let mut arms: [Vec<[f32; 2]>; 2] = [vec![], vec![]];
-                let mut total = 0.0;
-                for (side, arm) in arms.iter_mut().enumerate() {
-                    let mut p = [(seed % W) as f32 + 0.5, (seed / W) as f32 + 0.5];
-                    let (d, _) = along(field[seed]);
-                    let mut dir = if side == 0 { d } else { [-d[0], -d[1]] };
-                    for _ in 0..500 {
-                        let q = [p[0] + dir[0] * 2.0, p[1] + dir[1] * 2.0];
-                        if q[0] < 0.0 || q[1] < 0.0 || q[0] >= W as f32 || q[1] >= H as f32 { break; }
-                        let i = q[1] as usize * W + q[0] as usize;
-                        if used[i] || strength[i] < 0.026 { break; }
-                        let (mut e, _) = along(field[i]);
-                        if e[0] * dir[0] + e[1] * dir[1] < 0.0 { e = [-e[0], -e[1]]; }
-                        if e[0] * dir[0] + e[1] * dir[1] < 0.55 { break; }
-                        dir = e;
-                        p = q;
-                        total += strength[i];
-                        arm.push([p[0] / Z, p[1] / Z]);
-                    }
-                }
-                let mut path: Vec<[f32; 2]> = arms[1].iter().rev().copied().collect();
-                path.push([(seed % W) as f32 / Z, (seed / W) as f32 / Z]);
-                path.extend(&arms[0]);
-                for p in &path {
-                    let (x, y) = ((p[0] * Z) as isize, (p[1] * Z) as isize);
-                    for b in -apart..=apart { for a in -apart..=apart {
-                        let (i, j) = (x + a, y + b);
-                        if i >= 0 && j >= 0 && i < W as isize && j < H as isize { used[j as usize * W + i as usize] = true; }
-                    } }
-                }
-                if path.len() > 34 { lines.push((total, path)); }
+    /// The file counts its chapters in one byte. A long stay in one place is split for the
+    /// sake of Reduce Motion; join the shortest of those pieces again until they fit.
+    fn fit_chapters(&mut self) {
+        let chapters = &mut self.film.chapters;
+        while chapters.len() > 250 {
+            let end = self.film.strokes.len() as u32;
+            let at = (1..chapters.len()).filter(|i| chapters[*i].kind == chapters[i - 1].kind && chapters[*i].name == chapters[i - 1].name)
+                .min_by_key(|i| chapters.get(i + 1).map_or(end, |c| c.first) - chapters[i - 1].first).expect("too many different chapters");
+            chapters.remove(at);
+        }
+    }
+
+    /// Moves time from the busiest stretches to the quiet ones. Someone who looks up every
+    /// few minutes should find a difference, and never a different painting.
+    fn pace(&mut self, finish: usize, glaze: usize) {
+        const BINS: usize = 240;
+        // The ground goes on briskly and the drawing gets time to be looked at. The last fine
+        // strokes and glazes hardly show one by one, but squeezed together they would look
+        // like a lens being focused, so they keep a good part of the evening too.
+        const GROUND: f32 = 0.035;
+        const DRAWING: f32 = 0.05;
+        const FINISH: f32 = 0.12;
+        const GLAZE: f32 = 0.10;
+        let first = self.film.strokes.len().min(self.film.chapters.iter().find(|c| c.kind > 1).map_or(0, |c| c.first as usize));
+        let drawing = self.film.chapters.iter().find(|c| c.kind == 1).map_or(first, |c| c.first as usize).min(first);
+        let parts = [(0..drawing, GROUND), (drawing..first, DRAWING), (first..finish, 1.0 - GROUND - DRAWING - FINISH - GLAZE), (finish..glaze, FINISH), (glaze..self.film.strokes.len(), GLAZE)];
+        let settle = |strokes: &mut [Stroke]| for (part, share) in &parts {
+            let total: f32 = strokes[part.clone()].iter().map(|s| s.wait + s.work).sum();
+            for s in &mut strokes[part.clone()] { s.wait *= share / total; s.work *= share / total; }
+        };
+        // In both, a stroke takes the longer the more of the canvas it changes.
+        for (part, _) in &parts[..2] {
+            let strokes = &mut self.film.strokes[part.clone()];
+            let (time, seen): (f32, f32) = (strokes.iter().map(|s| s.wait + s.work).sum(), self.seen[part.clone()].iter().sum());
+            for (s, saw) in strokes.iter_mut().zip(&self.seen[part.clone()]) {
+                let now = (s.wait + s.work) / time;
+                let k = (0.2 * now + 0.8 * saw / seen.max(1e-6)) / now.max(1e-9);
+                s.wait *= k;
+                s.work *= k;
             }
         }
-        lines.sort_by(|a, b| b.0.total_cmp(&a.0));
-        lines.truncate(80);
-        let long = lines.len();
-        for sketch in sketches {
-            let mut path = vec![];
-            for w in sketch.windows(2) { for n in 0..12 { let t = n as f32 / 12.0; path.push([mix(w[0][0], w[1][0], t), mix(w[0][1], w[1][1], t)]); } }
-            path.push(*sketch.last().unwrap());
-            lines.push((0.0, path));
-        }
-        self.chapter(DRAWING, "");
-        for (n, (_, path)) in lines.into_iter().enumerate() {
-            // Break long contours into strokes a hand can make, overlapping a little.
-            let reach = if n < long { self.rng.between(150.0, 260.0) } else { 1e6 } as usize;
-            let mut start = 0;
-            let mut first = true;
-            while start + 5 < path.len() {
-                let end = (start + reach).min(path.len());
-                let piece = &path[start..end];
-                let (ox, oy, tilt) = (self.rng.between(-5.0, 5.0), self.rng.between(-5.0, 5.0), self.rng.between(-0.012, 0.012));
-                let q: Vec<[f32; 2]> = piece.iter().map(|p| [p[0] + ox - (p[1] - piece[0][1]) * tilt, p[1] + oy + (p[0] - piece[0][0]) * tilt]).collect();
-                let c = self.line.map(|v| v + 0.05 * (self.rng.next() - 0.5));
-                let hw = self.rng.between(4.2, 7.0) * if n < 14 { 1.35 } else if n < long { 1.0 } else { 0.8 };
-                let k = Stroke {
-                    p: curve(&q), hw, taper: [0.75, 0.4], c0: c, c1: c.map(|v| v + 0.05), opacity: 0.72, load: self.rng.between(0.6, 0.85), dry: self.rng.between(0.35, 0.8),
-                    truth: 0.0, seed: (self.rng.next() * 256.0) as u8, soft: 0.2, relief: 0.12, wait: if first { 1.6 } else { 0.3 }, work: 0.5 + q.len() as f32 / 110.0,
-                };
-                self.sink(k);
-                first = false;
-                start = end.saturating_sub(self.rng.between(4.0, 16.0) as usize).max(start + 5);
-                if end == path.len() { break; }
+        settle(&mut self.film.strokes);
+        for _ in 0..60 {
+            let mut news = [[0f32; 1]; BINS];
+            let mut now = 0f32;
+            let mut bin = Vec::with_capacity(self.seen.len());
+            for (s, seen) in self.film.strokes.iter().zip(&self.seen) {
+                now += s.wait + s.work;
+                let b = ((now * BINS as f32) as usize).min(BINS - 1);
+                news[b][0] += seen;
+                bin.push(b);
             }
+            let calm = blur(&news, BINS, 1, 1.2);
+            // Broad work early, slower toward the end; the limits follow that.
+            let factor: Vec<f32> = (0..BINS).map(|b| {
+                let t = b as f32 / BINS as f32;
+                let goal = 0.065 * (1.0 - t).powi(4) + 0.012 * (1.0 - t) + 0.0032;
+                let r = calm[b][0].max(1e-6) / goal;
+                if r > 1.5 { (r / 1.5).powf(0.3).min(1.35) } else if r < 0.75 { (r / 0.75).powf(0.3).max(0.7) } else { 1.0 }
+            }).collect();
+            for (s, b) in self.film.strokes[first..].iter_mut().zip(&bin[first..]) { s.wait *= factor[*b]; s.work *= factor[*b]; }
+            settle(&mut self.film.strokes);
         }
-        self.budget(from, 0.045);
     }
 }
 
-pub fn regions(plan: &Plan, full: &Picture, frame: [f32; 4], whole: f32) -> (Vec<u8>, Vec<u8>) {
+pub fn regions(plan: &Plan, full: &Picture, frame: [f32; 4], whole: f32) -> (Vec<u8>, Vec<u8>, Vec<u8>) {
     // Outlines are in pixels of a 1920-wide view of the whole artwork.
     let k = whole / 1920.0;
     let to_plan = |x: usize, y: usize| [(frame[0] + (x as f32 + 0.5) / W as f32 * frame[2]) / k, (frame[1] + (y as f32 + 0.5) / H as f32 * frame[3]) / k];
@@ -645,6 +692,7 @@ pub fn regions(plan: &Plan, full: &Picture, frame: [f32; 4], whole: f32) -> (Vec
     let region = settle_borders(&empty, &region, 13);
     let behind = paint_behind(full, &anything, &region).blur(2.0);
     let mut object = vec![255u8; W * H];
+    let mut core = vec![255u8; W * H];
     for (n, passage) in plan.passages.iter().enumerate() {
         if !passage.object { continue; }
         let loose = within(passage);
@@ -659,6 +707,7 @@ pub fn regions(plan: &Plan, full: &Picture, frame: [f32; 4], whole: f32) -> (Vec
         // Drop specks, then take in the soft rim.
         let spread = blur(&mask.iter().map(|m| [if *m { 1.0 } else { 0.0 }]).collect::<Vec<[f32; 1]>>(), W, H, 1.6);
         let mask: Vec<bool> = spread.iter().zip(&loose).map(|(s, l)| (*l || limit == 0.0) && s[0] > 0.42).collect();
+        for (i, m) in mask.iter().enumerate() { if *m { core[i] = n as u8; } }
         for (i, m) in fill_holes(grow(&mask, W, H, 4.0), W, H).into_iter().enumerate() { if m { object[i] = n as u8; } }
     }
     // Where two of them touch, the line between them follows the picture, not the outlines.
@@ -667,17 +716,25 @@ pub fn regions(plan: &Plan, full: &Picture, frame: [f32; 4], whole: f32) -> (Vec
     let mut size = [0usize; 256];
     for o in &object { size[*o as usize] += 1; }
     for (o, s) in object.iter_mut().zip(settled) { if *o != 255 && s != 255 && size[*o as usize] > W * H / 100 { *o = s; } }
-    (region, object)
+    for (c, o) in core.iter_mut().zip(&object) { if *c != 255 { *c = *o; } }
+    (region, object, core)
 }
 
 pub fn paint(plan: &Plan, recipes: &Recipes, source: &Picture, brush: &[u8]) -> Film {
     let frame = Picture::frame(source.w, source.h);
     let art = source.resample(frame, 3840, 2160);
     let full = source.resample(frame, W, H);
-    let (region, object) = regions(plan, &full, frame, source.w as f32);
+    let (region, object, core) = regions(plan, &full, frame, source.w as f32);
     // Small brilliant lights and deep darks are kept back for the end.
     let (near, wide) = (full.blur(0.8), full.blur(9.0));
     let mut sharpness: Vec<f32> = (0..W * H).map(|i| difference(near.px[i], wide.px[i]) * if luma(near.px[i]) > luma(wide.px[i]) { 1.3 } else { 0.8 }).collect();
+    // A dark hat against the sky is the shape itself, not an accent on it.
+    let shape: Vec<bool> = core.iter().map(|c| *c != 255).collect();
+    let (near_shape, near_rest) = (grow(&shape, W, H, 7.0), grow(&shape.iter().map(|s| !s).collect::<Vec<_>>(), W, H, 7.0));
+    for i in 0..W * H {
+        let edge = near_shape[i] && near_rest[i];
+        if edge || (shape[i] && luma(near.px[i]) < luma(wide.px[i])) { sharpness[i] = 0.0; }
+    }
     let scores = sharpness.clone();
     let cut = (W * H) * 988 / 1000;
     let limit = *sharpness.select_nth_unstable_by(cut, f32::total_cmp).1;
@@ -685,21 +742,27 @@ pub fn paint(plan: &Plan, recipes: &Recipes, source: &Picture, brush: &[u8]) -> 
 
     let rel = [frame[0] / source.w as f32, frame[1] / source.h as f32, frame[2] / source.w as f32, frame[3] / source.h as f32];
     let mut studio = Studio {
-        tiles: Tiles::from_bytes(brush), art, full, region, object, accent,
+        tiles: Tiles::from_bytes(brush), art, full, region, object, core, accent,
         canvas: Canvas::new(W, H, 0),
-        film: Film { id: plan.id.clone(), frame: rel, chapters: vec![], strokes: vec![], settle: 0.965 },
-        rng: Rng::new(plan.seed + 77), line: hex(&plan.line), views: vec![], targets: 0,
+        film: Film { id: plan.id.clone(), frame: rel, chapters: vec![], strokes: vec![], settle: recipes.glaze.settle },
+        rng: Rng::new(plan.seed + 77), line: hex(&plan.line), seen: vec![], views: vec![], targets: 0,
     };
     for _ in 0..5 { studio.rng.next(); }
     let mut painted = vec![false; plan.passages.len()];
     let bare = studio.target(&painted, false);
     let k = source.w as f32 / 1920.0;
-    let sketches: Vec<Vec<[f32; 2]>> = plan.passages.iter().flat_map(|p| &p.sketch).map(|line| {
-        line.iter().map(|p| [(p[0] * k - frame[0]) / frame[2] * UNITS, (p[1] * k - frame[1]) / frame[3] * 2160.0]).collect()
-    }).collect();
+    let units = |line: &Line| -> Vec<[f32; 2]> { line.points().iter().map(|p| [(p[0] * k - frame[0]) / frame[2] * UNITS, (p[1] * k - frame[1]) / frame[3] * 2160.0]).collect() };
+    let contours = edges(&studio.full);
 
-    studio.ground(hex(&plan.ground));
-    studio.drawing(&bare.picture, &sketches);
+    for coat in &plan.ground { let picture = studio.full.clone(); studio.coat(coat, &picture, GROUND); }
+    studio.film.strokes[0].wait = 4.0;
+    studio.budget(0, 0.02);
+    let from = studio.film.strokes.len();
+    studio.chapter(DRAWING, "");
+    for line in plan.drawing.iter().chain(plan.passages.iter().flat_map(|p| &p.sketch)) { studio.line(line, &units(line), &contours, 1.0); }
+    for coat in &plan.wash { let picture = studio.full.clone(); studio.coat(coat, &picture, DRAWING); }
+    studio.budget(from, 0.05);
+    if recipes.sketch_only { return studio.film; }
 
     let base: Vec<usize> = (0..plan.passages.len()).filter(|i| !plan.passages[*i].object).collect();
     let mut size = vec![0f32; plan.passages.len()];
@@ -713,14 +776,17 @@ pub fn paint(plan: &Plan, recipes: &Recipes, source: &Picture, brush: &[u8]) -> 
         let p = &plan.passages[i];
         let from = studio.film.strokes.len();
         let mask = |n: usize| regions[n] as usize == i;
-        for r in &recipes.block.brushes { studio.work(Recipe { hw: r.hw * p.size, ..*r }, &mask, p, &bare, &p.name); }
+        let study = studio.study(&bare, &mask, &|n| regions[n] as usize > i);
+        for r in &recipes.block.brushes { studio.work(Recipe { hw: r.hw * p.size, ..*r }, &mask, r.hw * p.size * Z * 1.1, &study, p, &bare, &p.name); }
         studio.budget(from, recipes.block.share * share(&base, i));
     }
 
     let order: Vec<usize> = if plan.order.is_empty() { (0..plan.passages.len()).collect() } else {
         plan.order.iter().map(|name| plan.passages.iter().position(|p| &p.name == name).unwrap_or_else(|| panic!("no passage called {name}"))).collect()
     };
-    let object_map = studio.object.clone();
+    let (object_map, cores) = (studio.object.clone(), studio.core.clone());
+    let mut rank = vec![0usize; plan.passages.len()];
+    for (n, i) in order.iter().enumerate() { rank[*i] = n; }
     let middle = recipes.passage.share + recipes.object.share;
     let mut current: Option<Target> = Some(bare);
     for &i in &order {
@@ -730,27 +796,40 @@ pub fn paint(plan: &Plan, recipes: &Recipes, source: &Picture, brush: &[u8]) -> 
             painted[i] = true;
             let target = studio.target(&painted, false);
             current = None;
-            let mask = |n: usize| object_map[n] as usize == i;
-            for r in &recipes.object.brushes { studio.work(Recipe { hw: r.hw * p.size, worth: r.worth / p.detail, ..*r }, &mask, p, &target, &p.name); }
+            // Found once more with a few thin lines, now that it stands on something.
+            studio.chapter(5, &p.name);
+            for line in &p.sketch { studio.line(line, &units(line), &contours, 0.62); }
+            let all = |n: usize| object_map[n] as usize == i;
+            let sure = |n: usize| cores[n] as usize == i;
+            let study = studio.study(&target, &sure, &|_| false);
+            for r in &recipes.object.brushes {
+                // The edge is cut in last, in true color. A mixed one there would glow.
+                let mask: &(dyn Fn(usize) -> bool + Sync) = if r.truth >= 0.8 { &all } else { &sure };
+                studio.work(Recipe { hw: r.hw * p.size, worth: r.worth / p.detail, ..*r }, mask, 0.0, &study, p, &target, &p.name);
+            }
             studio.budget(from, middle * share(&order, i));
         } else {
             let target = current.take().unwrap_or_else(|| studio.target(&painted, false));
             let mask = |n: usize| regions[n] as usize == i;
-            for r in &recipes.passage.brushes { studio.work(Recipe { hw: r.hw * p.size, worth: r.worth / p.detail, ..*r }, &mask, p, &target, &p.name); }
+            let study = studio.study(&target, &mask, &|n| rank[regions[n] as usize] > rank[i]);
+            for r in &recipes.passage.brushes { studio.work(Recipe { hw: r.hw * p.size, worth: r.worth / p.detail, ..*r }, &mask, 2.5, &study, p, &target, &p.name); }
             studio.budget(from, middle * share(&order, i));
             current = Some(target);
         }
     }
 
     // Then the whole picture together, a little everywhere.
+    let finish_from = studio.film.strokes.len();
     let whole = studio.target(&painted, false);
-    let all: Vec<usize> = base.clone();
-    for step in &recipes.whole {
+    let study = studio.plain(&whole);
+    for (step, all) in recipes.whole.iter().map(|s| (s, base.clone())).chain([(&recipes.fine, order.iter().copied().filter(|i| plan.passages[*i].fine > 0.0).collect())]) {
         for &i in &all {
             let p = &plan.passages[i];
             let from = studio.film.strokes.len();
-            let mask = |n: usize| regions[n] as usize == i;
-            for r in &step.brushes { studio.work(Recipe { hw: r.hw * p.size.min(1.2), worth: r.worth / p.detail, ..*r }, &mask, p, &whole, &p.name); }
+            let mask = |n: usize| (if p.object { object_map[n] } else { regions[n] }) as usize == i;
+            // Leaves and branches are gone over twice.
+            let times = if p.fine > 1.5 && std::ptr::eq(step, &recipes.fine) { 2 } else { 1 };
+            for r in step.brushes.iter().cycle().take(times * step.brushes.len()) { studio.work(Recipe { hw: r.hw * p.size.min(1.2), worth: r.worth / p.detail.max(p.fine), ..*r }, &mask, 0.0, &study, p, &whole, &p.name); }
             studio.budget(from, step.share * share(&all, i));
         }
     }
@@ -758,9 +837,15 @@ pub fn paint(plan: &Plan, recipes: &Recipes, source: &Picture, brush: &[u8]) -> 
     let from = studio.film.strokes.len();
     let accents = studio.accent.clone();
     let rim = grow(&accents, W, H, 2.0);
-    let finish = Target { id: usize::MAX, picture: studio.full.clone(), hidden: vec![Veil::None; W * H] };
-    let free = Passage { name: String::new(), area: vec![], object: false, apart: None, sketch: vec![], angle: 0.0, follow: 0.98, long: 1.0, size: 1.0, time: 1.0, detail: 1.0 };
-    for r in &recipes.accent.brushes { studio.work(*r, &|n| rim[n], &free, &finish, ""); }
+    let finish = Target { picture: studio.full.clone(), hidden: vec![Veil::None; W * H] };
+    let free = Passage { name: String::new(), area: vec![], object: false, apart: None, sketch: vec![], angle: 0.0, follow: 0.98, long: 1.0, size: 1.0, time: 1.0, detail: 1.0, fine: 0.0 };
+    let study = studio.plain(&finish);
+    for r in &recipes.accent.brushes { studio.work(*r, &|n| rim[n], 0.0, &study, &free, &finish, ""); }
     studio.budget(from, recipes.accent.share);
+    let from = studio.film.strokes.len();
+    studio.glaze(&recipes.glaze);
+    studio.budget(from, recipes.glaze.share);
+    studio.fit_chapters();
+    studio.pace(finish_from, from);
     studio.film
 }

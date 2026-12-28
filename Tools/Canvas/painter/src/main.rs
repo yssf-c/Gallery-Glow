@@ -1,3 +1,4 @@
+mod begin;
 mod brush;
 mod format;
 mod paint;
@@ -11,11 +12,13 @@ use std::path::{Path, PathBuf};
 fn usage() -> ! {
     eprintln!("painter brush <Brush.bin>
 painter paint <plan.json> <artworks folder> <Brush.bin> <out.strokes> <recipes.json>
+painter sketch <plan.json> <artworks folder> <Brush.bin> <out.strokes> <recipes.json>
 painter areas <plan.json> <artworks folder> <out.png>
 painter info <file.strokes>
 painter render <file.strokes> <artwork.jpg> <Brush.bin> <out folder> <width> <percent,percent,...> [x,y,size ...]
 painter card <file.strokes> <artwork.jpg> <Brush.bin> <out.jpg>
-painter reel <file.strokes> <artwork.jpg> <Brush.bin> <out folder> <width> <frames>");
+painter reel <file.strokes> <artwork.jpg> <Brush.bin> <out folder> <width> <frames>
+painter pace <file.strokes> <artwork.jpg> <Brush.bin> <hours>");
     std::process::exit(2)
 }
 
@@ -28,6 +31,14 @@ fn clock(film: &format::Film) -> Vec<(f64, f64)> {
         now += s.work as f64 / format::TICKS;
         (start * film.settle as f64, now * film.settle as f64)
     }).collect()
+}
+
+/// CIE L*a*b*, in which a distance of about 2 is just visible.
+fn lab(c: [f32; 3]) -> [f32; 3] {
+    let v = c.map(|v| if v <= 0.04045 { v / 12.92 } else { ((v + 0.055) / 1.055).powf(2.4) });
+    let f = |t: f32| if t > 0.008856 { t.cbrt() } else { 7.787 * t + 16.0 / 116.0 };
+    let (x, y, z) = (f((0.4124 * v[0] + 0.3576 * v[1] + 0.1805 * v[2]) / 0.9505), f(0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]), f((0.0193 * v[0] + 0.1192 * v[1] + 0.9505 * v[2]) / 1.089));
+    [116.0 * y - 16.0, 500.0 * (x - y), 200.0 * (y - z)]
 }
 
 struct Easel { bands: Vec<Canvas>, tiles: Tiles, art: Picture, w: usize, h: usize, done: usize, part: f32 }
@@ -88,7 +99,7 @@ fn main() {
             let source = Picture::open(&file(2).join(format!("{}.jpg", plan.image)));
             let frame = Picture::frame(source.w, source.h);
             let mut full = source.resample(frame, paint::W, paint::H);
-            let (region, object) = paint::regions(&plan, &full, frame, source.w as f32);
+            let (region, object, _) = paint::regions(&plan, &full, frame, source.w as f32);
             let tint = |n: u8| { let a = n as f32 * 2.4; [0.5 + 0.5 * a.cos(), 0.5 + 0.5 * (a + 2.1).cos(), 0.5 + 0.5 * (a + 4.2).cos()] };
             for i in 0..region.len() {
                 let c = if object[i] != 255 { [1.0, 0.0, 0.6] } else { tint(region[i]) };
@@ -96,11 +107,13 @@ fn main() {
             }
             full.save(&file(3));
         }
-        Some("paint") => {
+        Some("paint") | Some("sketch") => {
             let started = std::time::Instant::now();
             let plan = load_plan(file(1));
             let source = Picture::open(&file(2).join(format!("{}.jpg", plan.image)));
-            let film = paint::paint(&plan, &serde_json::from_str(&std::fs::read_to_string(file(5)).unwrap()).unwrap(), &source, &std::fs::read(file(3)).unwrap());
+            let mut recipes: paint::Recipes = serde_json::from_str(&std::fs::read_to_string(file(5)).unwrap()).unwrap();
+            recipes.sketch_only = args[0] == "sketch";
+            let film = paint::paint(&plan, &recipes, &source, &std::fs::read(file(3)).unwrap());
             let bytes = format::encode(&film);
             std::fs::write(file(4), &bytes).unwrap();
             println!("{}: {} strokes, {} chapters, {} KB, {:.1} s", plan.id, film.strokes.len(), film.chapters.len(), bytes.len() / 1024, started.elapsed().as_secs_f32());
@@ -114,19 +127,46 @@ fn main() {
                 println!("{:5.1}%  kind {}  {:5} strokes  {}", times[c.first as usize].0 * 100.0, c.kind, end - c.first as usize, c.name);
             }
         }
+        // What someone sees who looks up every two minutes.
+        Some("pace") => {
+            let film = format::decode(&std::fs::read(file(1)).unwrap());
+            let times = clock(&film);
+            let hours: f64 = args.get(4).unwrap_or_else(|| usage()).parse().unwrap();
+            let mut easel = Easel::new(&film, &file(2), Tiles::from_bytes(&std::fs::read(file(3)).unwrap()), 960);
+            let looks = (hours * 30.0).round() as usize;
+            let look = |easel: &Easel, p: f64| -> Vec<[f32; 3]> { easel.show(&film, p).px.into_par_iter().map(lab).collect() };
+            let mut last = look(&easel, 0.0);
+            println!("minute,changed,mean,strokes,chapter");
+            for i in 1..=looks {
+                let p = i as f64 / looks as f64;
+                easel.advance(&film, &times, p);
+                let next = look(&easel, p);
+                let d: Vec<f32> = last.par_iter().zip(&next).map(|(a, b)| (0..3).map(|k| (a[k] - b[k]).powi(2)).sum::<f32>().sqrt()).collect();
+                // Share of the picture that changed enough to notice from a sofa.
+                let changed = d.iter().filter(|d| **d > 4.0).count() as f32 / d.len() as f32;
+                let chapter = film.chapters.iter().rev().find(|c| (c.first as usize) < easel.done.max(1)).unwrap();
+                println!("{},{:.5},{:.4},{},{} {}", i * 2, changed, d.iter().sum::<f32>() / d.len() as f32, easel.done, chapter.kind, chapter.name);
+                last = next;
+            }
+        }
         // Bare canvas, first layers and finished painting in one small picture, for menus.
         Some("card") => {
             let film = format::decode(&std::fs::read(file(1)).unwrap());
             let times = clock(&film);
             let mut easel = Easel::new(&film, &file(2), Tiles::from_bytes(&std::fs::read(file(3)).unwrap()), 960);
-            let views = [0.07, 0.245, 1.0].map(|p| { easel.advance(&film, &times, p); easel.show(&film, p) });
+            // The finished drawing, the finished first layer, and the painting itself: three
+            // moments that look different at a glance, with no half-made figure between them.
+            let begins = |test: &dyn Fn(u8) -> bool| film.chapters.iter().find(|c| test(c.kind)).map_or(0.0, |c| times[c.first as usize].0 - 1e-6);
+            let views = [begins(&|k| k > 1), begins(&|k| k > 2), 1.0].map(|p| { easel.advance(&film, &times, p); easel.show(&film, p) });
             let mut card = views[0].clone();
             for i in 0..card.px.len() {
                 let (x, y) = ((i % card.w) as f32 / card.w as f32, (i / card.w) as f32 / card.h as f32);
                 let across = x + 0.10 * (y - 0.5);
-                for (view, edge) in [(&views[1], 0.30), (&views[2], 0.60)] {
-                    let t = ((across - edge) * card.w as f32 + 0.5).clamp(0.0, 1.0);
-                    for k in 0..3 { card.px[i][k] = mix(card.px[i][k], view.px[i][k], t); }
+                for (view, edge) in [(&views[1], 0.32), (&views[2], 0.62)] {
+                    let at = (across - edge) * card.w as f32;
+                    // A strip of bare canvas keeps them apart.
+                    let (seam, t) = ((4.0 - at.abs()).clamp(0.0, 1.0), (at + 0.5).clamp(0.0, 1.0));
+                    for k in 0..3 { card.px[i][k] = mix(mix(card.px[i][k], view.px[i][k], t), [0.905, 0.880, 0.825][k], seam); }
                 }
             }
             card.save(&file(4));
