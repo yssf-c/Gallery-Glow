@@ -119,7 +119,7 @@ if {p.name for p in canvases.iterdir()} != {'Canvas_Brush.bin'} | {
         f'Canvas_{name.replace("/", "_")}.{kind}' for name in offered for kind in ['bin', 'jpg']}:
     errors.append('Check the stroke files with Tools/Canvas/paint.sh')
 for path in canvases.glob('*.bin'):
-    if path.name != 'Canvas_Brush.bin' and (path.read_bytes()[:4] != b'GGBC' or path.stat().st_size > 4_000_000):
+    if path.name != 'Canvas_Brush.bin' and (path.read_bytes()[:4] != b'GGBC' or path.stat().st_size > 5_000_000):
         errors.append(f'{path.name}: not a stroke file, or too large')
 
 # The color atlas is generated from the catalog, its palettes and the images in

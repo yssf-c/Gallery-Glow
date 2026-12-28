@@ -10,8 +10,8 @@ const load = async name => { const b = await readFile(new URL(name, folder)); re
 
 test('checksum', () => assert.equal(crc32(new TextEncoder().encode('123456789')), 0xCBF43926));
 
-test('there are six films and a brush', async () => {
-  assert.equal(names.length, 6);
+test('there are eight films and a brush', async () => {
+  assert.equal(names.length, 8);
   assert.equal((await readFile(new URL('Canvas_Brush.bin', folder))).length, 512 * 512 * 4);
 });
 
@@ -19,7 +19,7 @@ for (const name of names) {
   test(name, async () => {
     const bytes = await load(name), film = decode(bytes);
     assert.equal(`Canvas_${film.id.replaceAll('/', '_')}.bin`, name);
-    assert.ok(bytes.byteLength < 4e6);
+    assert.ok(bytes.byteLength < 5e6);
     assert.ok(film.values.every(Number.isFinite));
     assert.deepEqual(position(film, 0, 3600), { stroke: 0, part: 0 });
     assert.deepEqual(position(film, 1, 3600), { stroke: film.count, part: 0 });

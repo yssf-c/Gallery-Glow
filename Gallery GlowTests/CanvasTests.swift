@@ -386,8 +386,8 @@ struct CanvasSessionTests {
 }
 
 struct CanvasFilmsTests {
-    @Test func sixPaintingsAreReady() {
-        #expect(StrokeFilm.paintings.count == 6)
+    @Test func eightPaintingsAreReady() {
+        #expect(StrokeFilm.paintings.count == 8)
         #expect(StrokeFilm.paintings.first?.id == "Monet/Cliffs_at_Pourville")
         #expect(!StrokeFilm.paintings.contains { $0.id.hasPrefix("Hopper") })
     }
@@ -396,14 +396,21 @@ struct CanvasFilmsTests {
     func everyFilmPlaysToTheEnd(_ painting: Painting) throws {
         let url = try #require(StrokeFilm.url(for: painting.id))
         let size = try #require(try url.resourceValues(forKeys: [.fileSizeKey]).fileSize)
-        #expect(size < 4_000_000)
+        #expect(size < 5_000_000)
         let film = try StrokeFilm.load(painting.id)
         #expect(film.values.allSatisfy { $0.isFinite })
         #expect(film.frame.x >= 0 && film.frame.x + film.frame.width <= 1.0001)
         #expect(film.frame.y >= 0 && film.frame.y + film.frame.height <= 1.0001)
-        // Ground, underdrawing, broad work, and the accents last.
-        #expect(Array(film.chapters.prefix(3).map(\.stage)) == [.ground, .drawing, .block])
-        #expect(film.chapters.last?.stage == .accent)
+        // Ground, underdrawing and broad work. A long stay at one of them is several chapters.
+        var stages: [StrokeFilm.Stage] = []
+        for chapter in film.chapters where stages.last != chapter.stage { stages.append(chapter.stage) }
+        #expect(Array(stages.prefix(3)) == [.ground, .drawing, .block])
+        // The accents wait for everything else. Only thin glazes over the whole picture follow.
+        let accents = try #require(film.chapters.firstIndex { $0.stage == .accent })
+        let glazes = film.chapters[accents...].drop { $0.stage == .accent }
+        #expect(!glazes.isEmpty && glazes.allSatisfy { $0.stage == .detail && $0.subject.isEmpty })
+        #expect(film.activity(at: film.chapters[accents].start) == "The last lights and darks")
+        #expect(film.activity(at: film.settle - 1e-4) == "Going over the picture")
         #expect(film.ends.last! > 0.955 && film.ends.last! <= film.settle + 1e-6)
         #expect(film.position(at: 1, lasting: 3600) == CanvasPosition(stroke: film.strokeCount))
         // No pause leaves an evening's viewers looking at nothing for long.

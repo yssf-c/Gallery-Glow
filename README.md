@@ -79,7 +79,7 @@ where the painting is, so you can leave, watch something else and come back.
 
 Right looks ahead and Left comes back. Play/Pause pauses, and the finish moves with it.
 Down can finish the painting right away. With Reduce Motion, whole passages fade in
-slowly instead. When today’s painting is one of the six, it is free; the rest are part
+slowly instead. When today’s painting is one of the eight, it is free; the rest are part
 of the Lifetime pass. The order of the strokes is imagined, not a record of how the
 artist worked. See [Tools/Canvas](Tools/Canvas/README.md) to paint another one or to
 watch it in a browser.

@@ -324,7 +324,7 @@ nonisolated extension StrokeFilm {
     static let paintings: [Painting] = [
         "Monet/Cliffs_at_Pourville", "Homer/Breezing_Up", "Boudin/The_Beach_at_Villerville",
         "Morisot/The_Harbor_at_Lorient", "Monet/Stacks_of_Wheat_End_of_Summer",
-        "Cropsey/Autumn_On_the_Hudson_River",
+        "Cropsey/Autumn_On_the_Hudson_River", "Constable/Wivenhoe_Park", "Bierstadt/Among_the_Sierra_Nevada",
     ].compactMap { url(for: $0) == nil ? nil : PaintingData.shared.painting(named: $0) }
 
     static func load(_ paintingID: String) throws -> StrokeFilm {
